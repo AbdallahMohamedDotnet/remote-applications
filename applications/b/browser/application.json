@@ -3,12 +3,13 @@
   "name": "Browser",
   "description": "Share Chromium tabs and site sign-ins with your project and its agents.",
   "category": "development",
-  "version": "0.6.8",
+  "version": "0.7.0",
   "icon": "globe",
   "scopes": [
     "project",
     "global"
   ],
+  "preinstall": "infra/preinstall.sh",
   "uninstall": "infra/uninstall.sh",
   "env": [
     {
@@ -22,8 +23,8 @@
     "name": "remote-browser",
     "description": "Browser",
     "command": [
-      "/usr/bin/node",
-      "/opt/remote-browser/server.mjs"
+      "/usr/local/bin/remote-browser",
+      "serve"
     ],
     "restart": "on-failure",
     "restartSec": 2,

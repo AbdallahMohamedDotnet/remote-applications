@@ -59,6 +59,6 @@ Close tabs you opened for a one-off check. Leave the user's tabs as they were. R
 
 ## Troubleshooting
 
-- "Chromium is not running": ask the user to open the Browser drawer once, or run `/opt/remote-browser/browser-up.sh start`. If it still fails, read `/workspace/.browser/browser.log`.
+- "Chromium is not running": ask the user to open the Browser drawer once, or run `remote-browser chrome start`. If it still fails, read `/workspace/.browser/browser.log`.
 - `browser: command not found`: the Browser application is not installed in this project.
 - Clicks land in the wrong place: capture a fresh screenshot and check the target. The page layout may have changed after scrolling or resizing the drawer.

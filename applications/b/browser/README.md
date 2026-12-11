@@ -49,12 +49,14 @@ see all shared tabs. Use `browser tabs` and `browser --tab ID` to target the
 intended page. Chat turns can use the sender's selected tab as the CLI default.
 
 ```bash
-/opt/remote-browser/open-url.mjs https://example.com/
-BROWSER=/opt/remote-browser/open-url.mjs claude auth login
+browser https://example.com/
+BROWSER=browser claude auth login
 ```
 
-The second command depends on Claude honoring `BROWSER`. If Claude prints a
-link, paste it into the drawer's address field.
+`browser URL` is short for `browser open URL`, so programs that open links
+through `BROWSER` open them in the shared Chromium. The second command depends
+on Claude honoring `BROWSER`. If Claude prints a link, paste it into the
+drawer's address field. Run `browser help` for every command.
 
 ## How it is put together
 
@@ -74,11 +76,33 @@ flowchart LR
 - **UI** (`ui/`) sends input and toolbar commands over one socket and receives
   tab updates and binary JPEG frames on the same connection. It reconnects
   with backoff after a network interruption.
+
 - **Host backend** (`backend/`) issues a short-lived, single-use ticket signed
   with the install's access token.
-- **Service** (`infra/server.mjs`) subscribes to Chromium's tab events. It
+- **Service** (`remote-browser serve`) subscribes to Chromium's tab events. It
   limits the number of frames in flight and keeps the newest pending frame,
   so a slow link does not build up a queue of stale images.
+
+Everything that runs in the container is Go in `backend/container/`, which
+Remote builds inside the container and installs in `/usr/local/bin`:
+
+| Program | Source | What it does |
+|---|---|---|
+| `remote-browser` | `cmd/remote-browser` | `serve`: the service behind the drawer's socket. `chrome install|start|stop|restart|status`: Chromium's installer and launcher. |
+| `browser` | `cmd/browser` | The agents' and terminal's command. |
+
+| Package | Owns |
+|---|---|
+| `internal/service` | Viewers, tickets, the shared session, tab actions, port discovery, idle shutdown |
+| `internal/chrome` | The pinned build (`chrome.json`), its download, and the supervised launch |
+| `internal/devtools` | Chromium's DevTools HTTP endpoints, one-shot commands and sessions |
+| `internal/websocket` | RFC 6455 framing for the drawer's socket and DevTools |
+| `internal/cli` | The `browser` command |
+| `internal/screenshot` | Private PNG captures under `/tmp/browser` |
+
+`infra/` holds only provisioning: `install.sh` (system libraries, Chrome, the
+`browser` user, profile migration), `preinstall.sh` (retires the files of
+versions before 0.7) and `uninstall.sh`.
 
 ## Chromium, sandbox, and profile
 
@@ -104,8 +128,8 @@ without the sandbox; do this only where the container is the sole boundary.
 ## Updating Chrome
 
 Set the Chrome for Testing version and both Linux archive SHA-256 values in
-[infra/chrome.json](infra/chrome.json), run `bash infra/build-payload.sh` from
-the Browser directory, and bump the Browser version in `application.json`.
+[backend/container/internal/chrome/chrome.json](backend/container/internal/chrome/chrome.json),
+which `remote-browser` embeds, and bump the Browser version in `application.json`.
 Before publishing Browser, the marketplace release workflow verifies or creates
 the `browser-chrome-<version>` mirror. The installer checks the same digest
 whether it downloads from Google or falls back to the marketplace mirror.
@@ -113,7 +137,13 @@ whether it downloads from Google or falls back to the marketplace mirror.
 ## Lifecycle
 
 Remote supervises the service as `remote-browser.service`, listening on port
-8856 inside the container for the authenticated socket relay. The launcher is `/opt/remote-browser/browser-up.sh`
-(`start|stop|restart|status`). The app stops Chromium after 20 minutes with no
-request to the service and no open DevTools connection. Uninstalling stops it and
-removes application files and the Chrome install; the profile is preserved.
+8856 inside the container for the authenticated socket relay. Chromium is
+controlled with `remote-browser chrome start|stop|restart|status` as root. The
+app stops Chromium after 20 minutes with no request to the service and no open
+DevTools connection. Uninstalling stops it and removes the programs and the
+Chrome install; the profile is preserved.
+
+Upgrading from a version before 0.7 replaces the Node service with the Go
+programs: `infra/preinstall.sh` removes the old files from `/opt/remote-browser`
+and the old `browser` link, and Remote restarts `remote-browser.service` with
+the new command. A running Chromium keeps running.

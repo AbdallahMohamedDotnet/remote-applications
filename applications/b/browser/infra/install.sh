@@ -1,42 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Browser installer. Runs as root inside the project container.
-# Installs the pinned Chrome for Testing build, and an
-# unprivileged `browser` user so Chromium runs with its sandbox enabled.
+# Browser provisioning. Runs as root inside the project container after Remote
+# has built /usr/local/bin/remote-browser and /usr/local/bin/browser from
+# backend/container/, and before it starts the remote-browser service.
+#
+# Here is only what the manifest cannot express: Chromium's system libraries,
+# the pinned Chrome for Testing build, the unprivileged `browser` user
+# Chromium runs as with its sandbox on, and the profile it keeps.
 
-INSTALL_DIR=/opt/remote-browser
-APP_DIR=/opt/remote-browser
 STATE_DIR=/workspace/.browser
 BROWSER_USER=browser
-
-/usr/bin/node -e 'if (typeof WebSocket !== "function") process.exit(1)'
-
-case "$(uname -m)" in
-  x86_64) CFT_PLATFORM=linux64 ;;
-  aarch64|arm64) CFT_PLATFORM=linux-arm64 ;;
-  *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-esac
-
-pins="${APP_PACKAGE_DIR:?}/infra/chrome.json"
-CHROME_ARCHIVE="chrome-$CFT_PLATFORM"
-CHROME_VERSION="$(/usr/bin/node -p 'require(process.argv[1]).version' "$pins")"
-CHROME_SHA="$(/usr/bin/node -p 'require(process.argv[1]).sha256[process.argv[2]]' "$pins" "$CFT_PLATFORM")"
-VENDOR_URL="https://github.com/futrx-com/remote-applications/releases/download/browser-chrome-$CHROME_VERSION"
-
-chrome_installed() {
-  [ -x "$INSTALL_DIR/chrome/chrome" ] &&
-    "$INSTALL_DIR/chrome/chrome" --version 2>/dev/null | grep -Fq "Chrome for Testing $CHROME_VERSION"
-}
+PACKAGES=(
+  libgtk-3-0t64 libgbm1 libasound2t64 libnss3 libxshmfence1
+  iproute2 fonts-liberation fonts-noto-core fonts-noto-color-emoji
+)
 
 install_packages() {
-  export DEBIAN_FRONTEND=noninteractive
-  # Wait for the apt/dpkg lock instead of failing when apt-daily is mid-run.
-  local apt="apt-get -o DPkg::Lock::Timeout=300"
-  $apt update -qq
-  $apt install -y -qq \
-    libgtk-3-0t64 libgbm1 libasound2t64 libnss3 libxshmfence1 \
-    curl unzip iproute2 fonts-liberation fonts-noto-core fonts-noto-color-emoji
+  # Reinstalls and upgrades skip apt when everything is already in place.
+  local missing
+  missing="$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' "${PACKAGES[@]}" 2>&1 | grep -v '^installed ' || true)"
+  if [ -n "$missing" ]; then
+    export DEBIAN_FRONTEND=noninteractive
+    # Wait for the apt/dpkg lock instead of failing when apt-daily is mid-run.
+    local apt="apt-get -o DPkg::Lock::Timeout=300"
+    $apt update -qq
+    $apt install -y -qq "${PACKAGES[@]}"
+  fi
 
   # Ubuntu 24.04 ships AppArmor profiles for browser binaries whose network
   # rules fail to match inside a nested LXD AppArmor namespace, denying every
@@ -47,26 +37,6 @@ install_packages() {
   if [ -f /etc/apparmor.d/chrome ] && command -v apparmor_parser >/dev/null 2>&1; then
     apparmor_parser -r /etc/apparmor.d/chrome 2>/dev/null || true
   fi
-}
-
-install_chrome() {
-  chrome_installed && return 0
-  local stage name url
-  stage="$(mktemp -d)"
-  trap 'rm -rf -- "$stage"' RETURN
-  name="$CHROME_ARCHIVE.zip"
-  url="https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/$CFT_PLATFORM/$name"
-  if ! curl -fsSL --retry 3 --connect-timeout 15 --max-time 300 -o "$stage/$name" "$url"; then
-    echo "upstream unavailable; downloading $name from the vendored release"
-    curl -fsSL --retry 3 --connect-timeout 15 --max-time 300 -o "$stage/$name" "$VENDOR_URL/$name"
-  fi
-  printf '%s  %s\n' "$CHROME_SHA" "$stage/$name" | sha256sum -c --quiet
-  unzip -q "$stage/$name" -d "$stage"
-  rm -rf -- "$INSTALL_DIR/chrome"
-  install -d -m 0755 "$INSTALL_DIR"
-  mv "$stage/$CHROME_ARCHIVE" "$INSTALL_DIR/chrome"
-  chmod -R a+rX "$INSTALL_DIR"
-  chrome_installed
 }
 
 ensure_user() {
@@ -89,15 +59,9 @@ migrate_profile() {
   chown -R "$BROWSER_USER:$BROWSER_USER" "$STATE_DIR"
 }
 
-install_app() {
-  install -d "$APP_DIR"
-  install -m 0644 "${APP_PACKAGE_DIR:?}/infra/"{server.mjs,screenshot.mjs,websocket.mjs,http_api.mjs,profile-preferences.mjs} "$APP_DIR/"
-  install -m 0755 "$APP_PACKAGE_DIR/infra/"{open-url.mjs,cli.mjs,browser-up.sh} "$APP_DIR/"
-  ln -sf "$APP_DIR/cli.mjs" /usr/local/bin/browser
-}
-
 install_packages
-install_chrome
+# Downloads the build pinned in backend/container/internal/chrome/chrome.json,
+# from Google or the marketplace mirror, and checks its SHA-256.
+/usr/local/bin/remote-browser chrome install
 ensure_user
 migrate_profile
-install_app
