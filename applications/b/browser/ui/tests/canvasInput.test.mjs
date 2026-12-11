@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { connectCanvasInput } from '../scripts/input.js';
+import { CanvasInput } from '../scripts/screen/canvasInput.js';
 
 globalThis.requestAnimationFrame ??= callback => setTimeout(() => callback(performance.now()), 0);
 globalThis.cancelAnimationFrame ??= handle => clearTimeout(handle);
@@ -31,29 +31,36 @@ class Canvas {
 function fixture() {
   const canvas = new Canvas();
   const calls = [];
-  const screen = { call: (method, params) => { calls.push({ method, params }); return Promise.resolve({ result: { value: '' } }); } };
+  const screen = {
+    call: (method, params) => { calls.push({ method, params }); return Promise.resolve({ result: { value: '' } }); },
+    readSelection: async () => '',
+  };
   let datePickerOpens = 0;
   let cursorUpdates = 0;
   let openedLinks = 0;
   let copyErrors = 0;
-  const button = () => ({ click() {} });
-  const input = connectCanvasInput({
+  const shortcuts = [];
+  const input = new CanvasInput({
     canvas,
     screen,
-    point: event => ({ x: event.clientX - 10, y: event.clientY - 20, modifiers: 0 }),
-    modifiers: () => 0,
+    pointer: {
+      point: event => ({ x: event.clientX - 10, y: event.clientY - 20, modifiers: 0 }),
+      modifiers: () => 0,
+    },
     mac: false,
-    address: { focus() {}, select() {} },
-    reload: button(),
-    back: button(),
-    forward: button(),
-    openDatePicker: async () => { datePickerOpens++; },
-    updateCursor: async () => { cursorUpdates++; },
+    shortcuts: {
+      focusAddress: () => shortcuts.push('address'),
+      reload: () => shortcuts.push('reload'),
+      back: () => shortcuts.push('back'),
+      forward: () => shortcuts.push('forward'),
+    },
+    onClicked: async () => { datePickerOpens++; },
+    onHover: async () => { cursorUpdates++; },
     onLinkOpened: () => { openedLinks++; },
     onCopyError: () => { copyErrors++; },
   });
   return {
-    canvas, calls, input,
+    canvas, calls, input, shortcuts,
     get datePickerOpens() { return datePickerOpens; },
     get cursorUpdates() { return cursorUpdates; },
     get openedLinks() { return openedLinks; },
@@ -102,4 +109,25 @@ test('dispose removes input listeners', () => {
   assert(view.canvas.listeners.get('pointerdown').length > 0);
   view.input.dispose();
   assert.equal(view.canvas.listeners.get('pointerdown').length, 0);
+});
+
+test('drawer shortcuts are handled, not sent to the page', () => {
+  const view = fixture();
+  let prevented = 0;
+  const key = (code, extra = {}) => view.canvas.dispatch('keydown', {
+    code, key: code, keyCode: 0, ctrlKey: true, metaKey: false, altKey: false, shiftKey: false,
+    isComposing: false, repeat: false, preventDefault: () => { prevented++; }, ...extra,
+  });
+  for (const code of ['KeyL', 'KeyR', 'BracketLeft', 'BracketRight']) key(code);
+  assert.deepEqual(view.shortcuts, ['address', 'reload', 'back', 'forward']);
+  assert.equal(view.calls.length, 0);
+  assert.equal(prevented, 4);
+  key('KeyV');
+  assert.equal(view.calls.length, 0, 'paste is left to the paste event');
+  key('KeyA', { ctrlKey: false, key: 'a' });
+  assert.deepEqual(view.calls[0].params, {
+    type: 'keyDown', modifiers: 0, key: 'a', code: 'KeyA', windowsVirtualKeyCode: 0,
+    text: 'a', unmodifiedText: 'a', autoRepeat: false,
+  });
+  view.input.dispose();
 });

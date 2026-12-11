@@ -77,6 +77,15 @@ flowchart LR
   tab updates and binary JPEG frames on the same connection. It reconnects
   with backoff after a network interruption.
 
+The UI is plain ES modules, one class per responsibility:
+
+| Folder | Classes |
+|---|---|
+| `ui/scripts/` | `BrowserDrawer` (`drawer.js`) registers the drawer; `main.js` only activates it |
+| `ui/scripts/connection/` | `Link`, the socket with its reconnects and requests; `LinkFactory`, which mints tickets |
+| `ui/scripts/view/` | `BrowserView`, the composition root, with `TabSet` (the tab model), `TabStrip`, `Toolbar`, `AddressBar`, `ActionMenu`, `PortMenu`, `ToolsPanel`, `ClipboardPanel`, `StatusLine`, `ViewVisibility` and `WebAddress` |
+| `ui/scripts/screen/` | `Screen`, the DevTools session on the viewed tab, with `FrameCanvas`, `CanvasInput`, `PagePointer`, `SoftKeyboard`, `DatePicker`, `AgentCursor` and `PageCursor` |
+| `ui/scripts/desktop/` | `DesktopView`, QA's noVNC desktop, which alone loads the vendored noVNC |
 - **Host backend** (`backend/`) issues a short-lived, single-use ticket signed
   with the install's access token.
 - **Service** (`remote-browser serve`) subscribes to Chromium's tab events. It

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { Link, socketUrl } from '../scripts/link.js';
+import { Link, socketUrl } from '../scripts/connection/link.js';
 
 test('toolbar requests, tab updates and frame acknowledgments share one socket', async t => {
   let socket;
