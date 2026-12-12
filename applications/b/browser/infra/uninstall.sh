@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Stops Chromium and removes Chrome, the programs Remote built for Browser and
-# their build marker. The profile in /workspace/.browser (saved logins) is
-# left in place on purpose.
-/usr/local/bin/remote-browser chrome stop 2>/dev/null || true
-rm -f /usr/local/bin/remote-browser /usr/local/bin/browser /usr/local/lib/remote/browser.build
-rm -rf /opt/remote-browser
+# Removes what the install added, except the profile in /workspace/.browser,
+# which holds the project's sign-ins.
+systemctl stop remote-browser-session.service 2>/dev/null || true
+DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 purge -y -qq google-chrome-stable || true
+rm -f /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources \
+  /etc/apt/keyrings/google-chrome.asc /usr/share/keyrings/google-chrome.gpg \
+  /etc/opt/chrome/policies/managed/remote-browser.json /root/.config/google-chrome/DevToolsActivePort \
+  /usr/local/bin/remote-browser /usr/local/lib/remote/browser.build

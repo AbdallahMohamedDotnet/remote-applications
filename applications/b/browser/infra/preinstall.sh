@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# Retires what Browser versions before 0.7 left in the project container: the
-# Node service, launcher and command that ran from /opt/remote-browser. Remote
-# runs this before it builds the Go programs, on every install, so each step
-# tolerates its target being absent.
-set -euo pipefail
-
-rm -f /opt/remote-browser/{server,http_api,websocket,screenshot,profile-preferences,cli,open-url}.mjs \
-  /opt/remote-browser/browser-up.sh
-
-# `browser` was a link to cli.mjs. The build installs a program in its place;
-# that program is never a link, so it is left alone.
-if [ -L /usr/local/bin/browser ]; then
-  rm -f /usr/local/bin/browser
-fi
+# Runs before every install. Stops Chrome, which the install may upgrade; the
+# next connection starts it again. Browser before 0.7 ran a headless Chrome
+# with DevTools on port 9222, where the service now listens, from
+# /opt/remote-browser with a Node service and a `browser` command.
+systemctl stop remote-browser-session.service browser-chrome.service 2>/dev/null || true
+rm -rf /opt/remote-browser /usr/local/bin/browser

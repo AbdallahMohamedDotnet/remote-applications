@@ -3,7 +3,6 @@ package websocket
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -47,14 +46,14 @@ func serverConn(t *testing.T, maxBytes int) (*Conn, net.Conn) {
 	t.Helper()
 	server, client := net.Pipe()
 	t.Cleanup(func() { server.Close(); client.Close() })
-	return newConn(server, bufio.NewReader(server), false, maxBytes), client
+	return &Conn{conn: server, reader: bufio.NewReader(server), maxBytes: maxBytes}, client
 }
 
 func TestEncodeFrameUsesShortAndExtendedLengths(t *testing.T) {
 	for _, tc := range []struct {
 		length, marker, header int
 	}{{5, 5, 2}, {126, 126, 4}, {65536, 127, 10}} {
-		frame := encodeFrame(Binary, make([]byte, tc.length), false)
+		frame := encodeFrame(Binary, make([]byte, tc.length))
 		if frame[0] != 0x82 || int(frame[1]) != tc.marker || len(frame) != tc.header+tc.length {
 			t.Errorf("length %d: header % x, frame length %d", tc.length, frame[:2], len(frame))
 		}
@@ -64,11 +63,11 @@ func TestEncodeFrameUsesShortAndExtendedLengths(t *testing.T) {
 func TestReadMessageUnmasksAndJoinsFragments(t *testing.T) {
 	conn, client := serverConn(t, 1<<20)
 	go func() {
-		client.Write(clientFrame("frag", Text, false))
+		client.Write(clientFrame("frag", 1, false))
 		client.Write(clientFrame("mented", opContinuation, true))
 	}()
 	opcode, message, err := conn.ReadMessage()
-	if err != nil || opcode != Text || string(message) != "fragmented" {
+	if err != nil || opcode != 1 || string(message) != "fragmented" {
 		t.Fatalf("got %d %q %v", opcode, message, err)
 	}
 }
@@ -97,9 +96,7 @@ func TestReadMessageAnswersPingsAndCloses(t *testing.T) {
 	if !bytes.HasPrefix(got, []byte{0x8a, 4, 'p', 'i', 'n', 'g', 0x88, 0}) {
 		t.Fatalf("expected a pong then a close, got % x", got)
 	}
-	select {
-	case <-conn.Done():
-	default:
+	if conn.WriteMessage(Binary, nil) == nil {
 		t.Fatal("connection is still open after the close frame")
 	}
 }
@@ -120,7 +117,7 @@ func TestReadMessageRefusesOversizedAndUnmaskedFrames(t *testing.T) {
 	}
 }
 
-func TestAcceptAndDialExchangeMessages(t *testing.T) {
+func TestAcceptCompletesTheHandshakeAndExchangesMessages(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := Accept(w, r, 1<<20)
 		if err != nil {
@@ -128,41 +125,28 @@ func TestAcceptAndDialExchangeMessages(t *testing.T) {
 			return
 		}
 		defer conn.Close()
-		for {
-			opcode, message, err := conn.ReadMessage()
-			if err != nil {
-				return
-			}
+		opcode, message, err := conn.ReadMessage()
+		if err == nil {
 			conn.WriteMessage(opcode, append([]byte("echo:"), message...))
 		}
 	}))
 	defer server.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	conn, err := Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/socket", 1<<20)
+	conn, err := net.Dial("tcp", strings.TrimPrefix(server.URL, "http://"))
 	if err != nil {
-		t.Fatalf("dial: %v", err)
+		t.Fatal(err)
 	}
 	defer conn.Close()
-	large := strings.Repeat("x", 70000)
-	for _, message := range []string{"hello", large} {
-		if err := conn.WriteMessage(Text, []byte(message)); err != nil {
-			t.Fatal(err)
-		}
-		opcode, reply, err := conn.ReadMessage()
-		if err != nil || opcode != Text || string(reply) != "echo:"+message {
-			t.Fatalf("reply %d %.20q %v", opcode, reply, err)
-		}
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	key := "dGhlIHNhbXBsZSBub25jZQ=="
+	io.WriteString(conn, "GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: "+key+"\r\nSec-WebSocket-Version: 13\r\n\r\n")
+	reader := bufio.NewReader(conn)
+	response, err := http.ReadResponse(reader, nil)
+	if err != nil || response.StatusCode != http.StatusSwitchingProtocols || response.Header.Get("Sec-WebSocket-Accept") != "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=" {
+		t.Fatalf("handshake: %v %+v", err, response)
 	}
-}
-
-func TestDialRejectsARefusedHandshake(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-	}))
-	defer server.Close()
-	_, err := Dial(context.Background(), "ws"+strings.TrimPrefix(server.URL, "http"), 0)
-	if err == nil || !strings.Contains(err.Error(), "401") {
-		t.Fatalf("expected a refused handshake, got %v", err)
+	conn.Write(clientFrame("hello", Binary, true))
+	reply := make([]byte, 2+len("echo:hello"))
+	if _, err := io.ReadFull(reader, reply); err != nil || !bytes.Equal(reply, append([]byte{0x82, 10}, "echo:hello"...)) {
+		t.Fatalf("reply % x %v", reply, err)
 	}
 }

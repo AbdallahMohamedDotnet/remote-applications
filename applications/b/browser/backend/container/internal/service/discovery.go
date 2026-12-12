@@ -1,145 +1,76 @@
 package service
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
-	"regexp"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
-
-	"futrx.local/catalog/applications/browser/backend/container/internal/websocket"
 )
 
-const (
-	publishDelay   = 100 * time.Millisecond
-	publishTimeout = 10 * time.Second
-)
-
-var targetEventPattern = regexp.MustCompile(`"method":"Target\.target(Created|Destroyed|InfoChanged)"`)
-
-type tabsMessage struct {
-	T    string `json:"t"`
-	Tabs []Tab  `json:"tabs"`
-	Down bool   `json:"down"`
+// writeDiscovery writes the DevToolsActivePort file that tools which find a
+// running Chrome on their own read, such as an agent's built-in browser
+// helper, so they reach this browser rather than looking for or starting
+// another. It names the agents' DevTools port and a browser path that
+// proxyCDP sends to the running Chrome.
+func (s *Service) writeDiscovery() error {
+	file := s.Config.Discovery.File
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	content := fmt.Sprintf("%d\n%s\n", s.Config.Ports.DevTools, s.Config.Discovery.BrowserPath)
+	return os.WriteFile(file, []byte(content), 0o644)
 }
 
-// ensureDiscovery subscribes to Chromium's tab events while anyone views.
-// One browser-level connection serves every viewer, and the list is pushed
-// only when it changes.
-func (s *Service) ensureDiscovery() {
-	s.mu.Lock()
-	if s.discovery != nil || s.discovering || len(s.viewers) == 0 {
-		s.mu.Unlock()
-		return
+// forwardRequestLine copies a DevTools client's first request line to
+// Chrome. A connection to the browser target names the browser's id, which
+// changes every time Chrome starts, so any /devtools/browser/… path is sent
+// to the running Chrome's.
+func (s *Service) forwardRequestLine(client *bufio.Reader, upstream io.Writer) error {
+	line, err := client.ReadString('\n')
+	if err != nil {
+		return err
 	}
-	s.discovering = true
-	s.mu.Unlock()
-	go func() {
-		defer func() {
-			s.mu.Lock()
-			s.discovering = false
-			s.mu.Unlock()
-		}()
-		ctx, cancel := context.WithTimeout(context.Background(), publishTimeout)
-		defer cancel()
-		// Chromium is not running yet when this fails; a start retries.
-		socketURL, err := s.chrome.BrowserSocketURL(ctx)
-		if err != nil {
-			return
+	const prefix = "GET /devtools/browser/"
+	if strings.HasPrefix(line, prefix) {
+		if live, err := s.browserPath(); err == nil {
+			if end := strings.IndexByte(line[len("GET "):], ' '); end > 0 {
+				line = "GET " + live + line[len("GET ")+end:]
+			}
 		}
-		conn, err := websocket.Dial(ctx, socketURL, maxChromiumMessageBytes)
-		if err != nil {
-			return
-		}
-		s.mu.Lock()
-		if len(s.viewers) == 0 {
-			s.mu.Unlock()
-			conn.Close()
-			return
-		}
-		s.discovery = conn
-		s.mu.Unlock()
-		_ = conn.WriteMessage(websocket.Text, []byte(`{"id":1,"method":"Target.setDiscoverTargets","params":{"discover":true}}`))
-		go s.watchTargets(conn)
-		s.schedulePublish()
-	}()
+	}
+	_, err = io.WriteString(upstream, line)
+	return err
 }
 
-func (s *Service) watchTargets(conn *websocket.Conn) {
-	for {
-		_, data, err := conn.ReadMessage()
-		if err != nil {
-			break
-		}
-		head := data
-		if len(head) > 80 {
-			head = head[:80]
-		}
-		if targetEventPattern.Match(head) {
-			s.schedulePublish()
-		}
+// browserPath is the running Chrome's browser target path.
+func (s *Service) browserPath() (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet,
+		"http://"+net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Config.Ports.Chrome))+"/json/version", nil)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return "", err
 	}
-	s.mu.Lock()
-	current := s.discovery == conn
-	if current {
-		s.discovery = nil
+	defer response.Body.Close()
+	var version struct {
+		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
 	}
-	s.mu.Unlock()
-	if current {
-		s.schedulePublish()
+	if err := json.NewDecoder(response.Body).Decode(&version); err != nil {
+		return "", err
 	}
-}
-
-// schedulePublish coalesces bursts of tab events into one update.
-func (s *Service) schedulePublish() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.publishTimer != nil {
-		s.publishTimer.Stop()
+	target, err := url.Parse(version.WebSocketDebuggerURL)
+	if err != nil || !strings.HasPrefix(target.Path, "/devtools/browser/") {
+		return "", fmt.Errorf("unexpected browser endpoint %q", version.WebSocketDebuggerURL)
 	}
-	s.publishTimer = time.AfterFunc(publishDelay, s.publishTabs)
-}
-
-// publishTabs sends the tab list to every viewer of the shared session whose
-// last copy differs. A list that cannot be read is sent as down.
-func (s *Service) publishTabs() {
-	s.mu.Lock()
-	s.publishVersion++
-	version := s.publishVersion
-	sess := s.shared
-	contextID := ""
-	if sess != nil {
-		contextID = sess.context
-	}
-	s.mu.Unlock()
-	if contextID == "" {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), publishTimeout)
-	list, err := s.tabs(ctx, contextID)
-	cancel()
-	encoded := "null"
-	if err == nil {
-		raw, _ := json.Marshal(list)
-		encoded = string(raw)
-	} else {
-		list = []Tab{}
-	}
-	s.mu.Lock()
-	if version != s.publishVersion || sess != s.shared {
-		s.mu.Unlock()
-		return
-	}
-	var targets []*viewer
-	for v := range s.viewers {
-		if v.session != sess || v.lastTabs == encoded {
-			continue
-		}
-		v.lastTabs = encoded
-		targets = append(targets, v)
-	}
-	s.mu.Unlock()
-	message := tabsMessage{T: "tabs", Tabs: list, Down: err != nil}
-	for _, v := range targets {
-		v.send(message)
-	}
+	return target.Path, nil
 }

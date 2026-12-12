@@ -1,13 +1,10 @@
-// Package websocket implements the part of RFC 6455 the Browser needs:
-// accepting the drawer's connections in the service and dialing Chromium's
-// DevTools sockets. It has no extensions and no subprotocols; Go's standard
-// library has no WebSocket, and the Browser keeps to the standard library.
+// Package websocket is the server side of RFC 6455 that the drawer's display
+// connection needs: no extensions, no subprotocols. Go's standard library has
+// no WebSocket, and a container program builds with the standard library.
 package websocket
 
 import (
 	"bufio"
-	"context"
-	"crypto/rand"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/binary"
@@ -16,8 +13,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
 	"time"
 )
@@ -33,43 +28,27 @@ const (
 	opClose        = 8
 	opPing         = 9
 	opPong         = 10
-
-	acceptGUID   = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-	writeTimeout = 30 * time.Second
+	writeTimeout   = 30 * time.Second
 )
 
-// ErrTooLarge is returned when a message exceeds the connection's limit.
-var ErrTooLarge = errors.New("websocket: message too large")
-
-// errUnmasked is returned when a client sends an unmasked frame, which RFC
-// 6455 requires a server to treat as a protocol error.
-var errUnmasked = errors.New("websocket: unmasked client frame")
+var (
+	// ErrTooLarge is returned when a message exceeds the connection's limit.
+	ErrTooLarge = errors.New("websocket: message too large")
+	// A server must treat an unmasked client frame as a protocol error.
+	errUnmasked = errors.New("websocket: unmasked client frame")
+)
 
 // Conn is one WebSocket connection. Reads must come from one goroutine;
 // writes may come from any.
 type Conn struct {
 	conn     net.Conn
 	reader   *bufio.Reader
-	client   bool
 	maxBytes int
-
-	writeMu   sync.Mutex
-	closeOnce sync.Once
-	done      chan struct{}
-}
-
-func newConn(conn net.Conn, reader *bufio.Reader, client bool, maxBytes int) *Conn {
-	return &Conn{conn: conn, reader: reader, client: client, maxBytes: maxBytes, done: make(chan struct{})}
-}
-
-// AcceptKey is the Sec-WebSocket-Accept value for a client's key.
-func AcceptKey(key string) string {
-	sum := sha1.Sum([]byte(key + acceptGUID))
-	return base64.StdEncoding.EncodeToString(sum[:])
+	writeMu  sync.Mutex
 }
 
 // Accept completes a client's upgrade request. maxBytes bounds every message
-// the client may send; zero means no bound.
+// the client may send.
 func Accept(w http.ResponseWriter, r *http.Request, maxBytes int) (*Conn, error) {
 	key := r.Header.Get("Sec-WebSocket-Key")
 	if key == "" {
@@ -84,61 +63,14 @@ func Accept(w http.ResponseWriter, r *http.Request, maxBytes int) (*Conn, error)
 		return nil, err
 	}
 	_ = conn.SetDeadline(time.Time{})
-	fmt.Fprintf(buffered, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", AcceptKey(key))
+	accept := sha1.Sum([]byte(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
+	fmt.Fprintf(buffered, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n",
+		base64.StdEncoding.EncodeToString(accept[:]))
 	if err := buffered.Flush(); err != nil {
 		conn.Close()
 		return nil, err
 	}
-	return newConn(conn, buffered.Reader, false, maxBytes), nil
-}
-
-// Dial opens a client connection to a ws:// URL. It sends no Origin header,
-// so Chromium accepts it without --remote-allow-origins.
-func Dial(ctx context.Context, rawURL string, maxBytes int) (*Conn, error) {
-	target, err := url.Parse(rawURL)
-	if err != nil {
-		return nil, err
-	}
-	if target.Scheme != "ws" {
-		return nil, fmt.Errorf("websocket: unsupported scheme %q", target.Scheme)
-	}
-	host := target.Host
-	if target.Port() == "" {
-		host = net.JoinHostPort(target.Hostname(), "80")
-	}
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", host)
-	if err != nil {
-		return nil, err
-	}
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(deadline)
-	}
-	nonce := make([]byte, 16)
-	_, _ = rand.Read(nonce)
-	key := base64.StdEncoding.EncodeToString(nonce)
-	request := "GET " + target.RequestURI() + " HTTP/1.1\r\nHost: " + target.Host +
-		"\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " + key +
-		"\r\nSec-WebSocket-Version: 13\r\n\r\n"
-	if _, err := io.WriteString(conn, request); err != nil {
-		conn.Close()
-		return nil, err
-	}
-	reader := bufio.NewReader(conn)
-	response, err := http.ReadResponse(reader, &http.Request{Method: http.MethodGet})
-	if err != nil {
-		conn.Close()
-		return nil, err
-	}
-	response.Body.Close()
-	if response.StatusCode != http.StatusSwitchingProtocols ||
-		!strings.EqualFold(response.Header.Get("Upgrade"), "websocket") ||
-		response.Header.Get("Sec-WebSocket-Accept") != AcceptKey(key) {
-		conn.Close()
-		return nil, fmt.Errorf("websocket: handshake refused (%s)", response.Status)
-	}
-	_ = conn.SetDeadline(time.Time{})
-	return newConn(conn, reader, true, maxBytes), nil
+	return &Conn{conn: conn, reader: buffered.Reader, maxBytes: maxBytes}, nil
 }
 
 // ReadMessage returns the next complete data message, answering pings and
@@ -149,9 +81,6 @@ func (c *Conn) ReadMessage() (int, []byte, error) {
 	for {
 		fin, op, payload, err := c.readFrame(len(message))
 		if err != nil {
-			if errors.Is(err, ErrTooLarge) || errors.Is(err, errUnmasked) {
-				c.Close()
-			}
 			return 0, nil, err
 		}
 		switch op {
@@ -166,8 +95,8 @@ func (c *Conn) ReadMessage() (int, []byte, error) {
 			continue
 		case opPong:
 			continue
-		}
-		if op != opContinuation {
+		case opContinuation:
+		default:
 			opcode = op
 		}
 		message = append(message, payload...)
@@ -177,49 +106,42 @@ func (c *Conn) ReadMessage() (int, []byte, error) {
 	}
 }
 
-func (c *Conn) readFrame(buffered int) (bool, int, []byte, error) {
+func (c *Conn) readFrame(buffered int) (fin bool, op int, payload []byte, err error) {
 	var header [2]byte
 	if _, err := io.ReadFull(c.reader, header[:]); err != nil {
 		return false, 0, nil, err
 	}
-	fin := header[0]&0x80 != 0
-	op := int(header[0] & 0x0f)
-	masked := header[1]&0x80 != 0
+	fin, op = header[0]&0x80 != 0, int(header[0]&0x0f)
 	length := uint64(header[1] & 0x7f)
-	switch length {
-	case 126:
-		var extended [2]byte
-		if _, err := io.ReadFull(c.reader, extended[:]); err != nil {
+	if length >= 126 {
+		size := 2
+		if length == 127 {
+			size = 8
+		}
+		extended := make([]byte, 8)
+		if _, err := io.ReadFull(c.reader, extended[8-size:]); err != nil {
 			return false, 0, nil, err
 		}
-		length = uint64(binary.BigEndian.Uint16(extended[:]))
-	case 127:
-		var extended [8]byte
-		if _, err := io.ReadFull(c.reader, extended[:]); err != nil {
-			return false, 0, nil, err
-		}
-		length = binary.BigEndian.Uint64(extended[:])
+		length = binary.BigEndian.Uint64(extended)
 	}
-	if !c.client && !masked {
+	if header[1]&0x80 == 0 {
+		c.Close()
 		return false, 0, nil, errUnmasked
 	}
-	if c.maxBytes > 0 && uint64(buffered)+length > uint64(c.maxBytes) {
+	if uint64(buffered)+length > uint64(c.maxBytes) {
+		c.Close()
 		return false, 0, nil, ErrTooLarge
 	}
 	var mask [4]byte
-	if masked {
-		if _, err := io.ReadFull(c.reader, mask[:]); err != nil {
-			return false, 0, nil, err
-		}
+	if _, err := io.ReadFull(c.reader, mask[:]); err != nil {
+		return false, 0, nil, err
 	}
-	payload := make([]byte, length)
+	payload = make([]byte, length)
 	if _, err := io.ReadFull(c.reader, payload); err != nil {
 		return false, 0, nil, err
 	}
-	if masked {
-		for i := range payload {
-			payload[i] ^= mask[i&3]
-		}
+	for i := range payload {
+		payload[i] ^= mask[i&3]
 	}
 	return fin, op, payload, nil
 }
@@ -229,13 +151,8 @@ func (c *Conn) WriteMessage(opcode int, payload []byte) error {
 	return c.writeFrame(opcode, payload)
 }
 
-// Ping sends an empty ping; the peer's pong keeps the read side alive.
-func (c *Conn) Ping() error {
-	return c.writeFrame(opPing, nil)
-}
-
 func (c *Conn) writeFrame(opcode int, payload []byte) error {
-	frame := encodeFrame(opcode, payload, c.client)
+	frame := encodeFrame(opcode, payload)
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	_ = c.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
@@ -243,56 +160,19 @@ func (c *Conn) writeFrame(opcode int, payload []byte) error {
 	return err
 }
 
-// encodeFrame builds a final frame. Clients mask what they send; servers
-// must not.
-func encodeFrame(opcode int, payload []byte, mask bool) []byte {
-	length := len(payload)
-	frame := make([]byte, 0, 14+length)
-	frame = append(frame, 0x80|byte(opcode))
-	maskBit := byte(0)
-	if mask {
-		maskBit = 0x80
-	}
-	switch {
+// encodeFrame builds a final, unmasked frame, as a server sends.
+func encodeFrame(opcode int, payload []byte) []byte {
+	frame := []byte{0x80 | byte(opcode)}
+	switch length := len(payload); {
 	case length < 126:
-		frame = append(frame, maskBit|byte(length))
-	case length < 65536:
-		frame = append(frame, maskBit|126)
-		frame = binary.BigEndian.AppendUint16(frame, uint16(length))
+		frame = append(frame, byte(length))
+	case length < 1<<16:
+		frame = binary.BigEndian.AppendUint16(append(frame, 126), uint16(length))
 	default:
-		frame = append(frame, maskBit|127)
-		frame = binary.BigEndian.AppendUint64(frame, uint64(length))
+		frame = binary.BigEndian.AppendUint64(append(frame, 127), uint64(length))
 	}
-	if !mask {
-		return append(frame, payload...)
-	}
-	var key [4]byte
-	_, _ = rand.Read(key[:])
-	frame = append(frame, key[:]...)
-	start := len(frame)
-	frame = append(frame, payload...)
-	for i := range payload {
-		frame[start+i] ^= key[i&3]
-	}
-	return frame
-}
-
-// SetReadDeadline bounds the next read.
-func (c *Conn) SetReadDeadline(deadline time.Time) error {
-	return c.conn.SetReadDeadline(deadline)
+	return append(frame, payload...)
 }
 
 // Close closes the connection without a closing handshake.
-func (c *Conn) Close() error {
-	var err error
-	c.closeOnce.Do(func() {
-		err = c.conn.Close()
-		close(c.done)
-	})
-	return err
-}
-
-// Done is closed once the connection has been closed.
-func (c *Conn) Done() <-chan struct{} {
-	return c.done
-}
+func (c *Conn) Close() error { return c.conn.Close() }

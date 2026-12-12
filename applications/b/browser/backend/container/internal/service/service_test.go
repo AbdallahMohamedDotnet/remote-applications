@@ -1,149 +1,207 @@
 package service
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
+	"bufio"
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"futrx.local/catalog/applications/browser/backend/container/internal/config"
 )
 
-// sign mints a ticket the way the host backend's signTicket does.
-func sign(token string, expires time.Time, nonce, viewerID string) string {
-	claims := strconv.FormatInt(expires.UnixMilli(), 10) + "." + nonce + "." + viewerID
-	mac := hmac.New(sha256.New, []byte(token))
-	mac.Write([]byte("ws:" + claims))
-	return claims + "." + hex.EncodeToString(mac.Sum(nil))
+// settings is the built-in config.json.
+func settings(t *testing.T) config.Config {
+	t.Helper()
+	c, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }
 
-func TestTicketsAreRedeemedOnceBeforeTheyExpire(t *testing.T) {
-	now := time.Now()
-	token := []byte("install-token")
-	viewer := strings.Repeat("ab", 32)
-	nonce := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	book := ticketBook{used: map[string]int64{}}
-
-	ticket := sign(string(token), now.Add(time.Minute), nonce, viewer)
-	if got := book.redeem(token, ticket, now); got != viewer {
-		t.Fatalf("a valid ticket was refused: %q", got)
-	}
-	if got := book.redeem(token, ticket, now); got != "" {
-		t.Fatal("a ticket was redeemed twice")
-	}
-	for name, ticket := range map[string]string{
-		"expired":       sign(string(token), now.Add(-time.Second), nonce, viewer),
-		"too far ahead": sign(string(token), now.Add(3*time.Minute), nonce, viewer),
-		"other token":   sign("another-token", now.Add(time.Minute), nonce, viewer),
-		"bad nonce":     sign(string(token), now.Add(time.Minute), "abc", viewer),
-		"bad viewer":    sign(string(token), now.Add(time.Minute), nonce, "viewer"),
-		"truncated":     "1.2.3",
-	} {
-		if got := book.redeem(token, ticket, now); got != "" {
-			t.Errorf("%s ticket was accepted", name)
-		}
-	}
-	if got := book.redeem(nil, sign("", now.Add(time.Minute), "BCDEFGHIJKLMNOPQRSTUVWXYZA", viewer), now); got != "" {
-		t.Fatal("an install without a token accepted a ticket")
-	}
+// fakeSession counts starts and idle calls.
+type fakeSession struct {
+	starts, idles atomic.Int32
+	err           error
 }
 
-func TestOnlyLoopbackCallersSkipTheToken(t *testing.T) {
-	s := New(Config{Token: []byte("secret")}, nil)
-	for address, want := range map[string]bool{"127.0.0.1:5000": true, "[::1]:5000": true, "10.0.0.2:5000": false, "127.0.0.2:5000": false} {
-		request := httptest.NewRequest("GET", "/api/ports", nil)
-		request.RemoteAddr = address
-		if got := s.authorizedHTTP(request); got != want {
-			t.Errorf("%s: authorized %v", address, got)
-		}
-	}
-	request := httptest.NewRequest("GET", "/api/ports", nil)
-	request.RemoteAddr = "10.0.0.2:5000"
-	request.Header.Set("X-Browser-Token", "secret")
-	if !s.authorizedHTTP(request) {
-		t.Fatal("the token was refused")
-	}
+func (f *fakeSession) service(s *Service) *Service {
+	s.Start = func(context.Context) error { f.starts.Add(1); return f.err }
+	s.Idle = func(context.Context) error { f.idles.Add(1); return nil }
+	return s
 }
 
-func TestUpgradesNeedATicketOrLoopback(t *testing.T) {
-	s := New(Config{Token: []byte("secret")}, nil)
-	for _, tc := range []struct{ path, address string }{
-		{"/ws", "10.0.0.2:5000"},
-		{"/ws?ticket=forged", "10.0.0.2:5000"},
-		{"/ws/desktop", "127.0.0.1:5000"},
-		{"/elsewhere", "127.0.0.1:5000"},
+func TestOnlyTheDisplayConnectionIsServed(t *testing.T) {
+	s := (&fakeSession{}).service(&Service{Config: settings(t)})
+	for _, tc := range []struct {
+		path    string
+		upgrade bool
+		want    int
+	}{
+		{"/ws", false, http.StatusNotFound},
+		{"/json/version", true, http.StatusNotFound},
+		{"/", false, http.StatusNotFound},
 	} {
 		request := httptest.NewRequest("GET", tc.path, nil)
-		request.RemoteAddr = tc.address
-		request.Header.Set("Upgrade", "websocket")
-		request.Header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+		if tc.upgrade {
+			request.Header.Set("Upgrade", "websocket")
+			request.Header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+		}
 		response := httptest.NewRecorder()
 		s.ServeHTTP(response, request)
-		if response.Code != 401 {
-			t.Errorf("%s from %s answered %d", tc.path, tc.address, response.Code)
+		if response.Code != tc.want {
+			t.Errorf("%s (upgrade %v) answered %d, want %d", tc.path, tc.upgrade, response.Code, tc.want)
 		}
 	}
 }
 
-func TestParseListenersSkipsChromiumTheEditorAndDuplicates(t *testing.T) {
-	output := `LISTEN 0 511 0.0.0.0:3000 0.0.0.0:* users:(("node",pid=1,fd=20))
-LISTEN 0 511 [::]:3000 [::]:* users:(("node",pid=1,fd=21))
-LISTEN 0 10 127.0.0.1:9222 0.0.0.0:* users:(("chrome",pid=2,fd=72))
-LISTEN 0 128 *:8842 *:* users:(("code-server",pid=3,fd=9))
-LISTEN 0 128 127.0.0.1:5432 0.0.0.0:*
+// display is a stand-in VNC server on a Unix socket that echoes what it gets.
+func display(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "vnc.sock")
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				conn.Write([]byte("RFB 003.008\n"))
+				io.Copy(conn, conn)
+			}()
+		}
+	}()
+	return path
+}
 
-short line`
-	got, _ := json.Marshal(parseListeners(output, 9222))
-	if string(got) != `[{"port":3000,"name":"node"},{"port":5432,"name":"unknown"}]` {
-		t.Fatalf("got %s", got)
+func TestTheDrawerSocketCarriesTheDisplay(t *testing.T) {
+	session := &fakeSession{}
+	s := session.service(&Service{Config: settings(t), VNCSocket: display(t)})
+	server := httptest.NewServer(s)
+	defer server.Close()
+
+	conn, err := net.Dial("tcp", strings.TrimPrefix(server.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	io.WriteString(conn, "GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"+
+		"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+	reader := bufio.NewReader(conn)
+	if response, err := http.ReadResponse(reader, nil); err != nil || response.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("handshake %v %v", err, response)
+	}
+	frame := func() string {
+		header := make([]byte, 2)
+		if _, err := io.ReadFull(reader, header); err != nil || header[0] != 0x82 {
+			t.Fatalf("frame header % x %v", header, err)
+		}
+		payload := make([]byte, header[1])
+		io.ReadFull(reader, payload)
+		return string(payload)
+	}
+	if got := frame(); got != "RFB 003.008\n" {
+		t.Fatalf("the display's greeting did not arrive: %q", got)
+	}
+	// A masked binary frame from the viewer reaches the display.
+	message := []byte("key")
+	masked := []byte{0x82, 0x80 | byte(len(message)), 1, 2, 3, 4}
+	for i, b := range message {
+		masked = append(masked, b^[]byte{1, 2, 3, 4}[i&3])
+	}
+	conn.Write(masked)
+	if got := frame(); got != "key" {
+		t.Fatalf("viewer input did not reach the display: %q", got)
+	}
+	if session.starts.Load() != 1 {
+		t.Fatal("the session was not started for the viewer")
+	}
+	if s.connections.Load() != 1 {
+		t.Fatal("the open viewer is not counted")
 	}
 }
 
-func TestHTTPURLAcceptsOnlyWebAddresses(t *testing.T) {
-	for value, want := range map[string]string{
-		"https://Example.TEST":        "https://example.test/",
-		"http://localhost:3000/a?b=c": "http://localhost:3000/a?b=c",
-		"HTTPS://example.test/path":   "https://example.test/path",
-	} {
-		if got, err := httpURL(value); err != nil || got != want {
-			t.Errorf("%s: %q %v", value, got, err)
-		}
+func TestDevToolsClientsStartTheSessionAndReachChrome(t *testing.T) {
+	devtools := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Chrome builds its WebSocket URLs from the Host header.
+		io.WriteString(w, `{"webSocketDebuggerUrl":"ws://`+r.Host+`/devtools/browser/x"}`)
+	}))
+	defer devtools.Close()
+	devtoolsPort, _ := strconv.Atoi(devtools.URL[strings.LastIndex(devtools.URL, ":")+1:])
+	session := &fakeSession{}
+	c := settings(t)
+	c.Ports.Chrome = devtoolsPort
+	s := session.service(&Service{Config: c})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for value, want := range map[string]string{
-		"javascript:alert(1)": "Enter an HTTP or HTTPS address.",
-		"file:///etc/passwd":  "Enter an HTTP or HTTPS address.",
-		"example.test":        "Invalid URL",
-		"http://":             "Invalid URL",
-	} {
-		if _, err := httpURL(value); err == nil || err.Error() != want {
-			t.Errorf("%s: %v", value, err)
-		}
+	defer listener.Close()
+	go s.serveCDP(listener)
+
+	response, err := http.Get("http://" + listener.Addr().String() + "/json/version")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if want := "ws://" + listener.Addr().String() + "/devtools/browser/x"; !strings.Contains(string(body), want) {
+		t.Fatalf("clients must be sent back through the proxy: %s", body)
+	}
+	if session.starts.Load() != 1 {
+		t.Fatal("the session was not started for the DevTools client")
 	}
 }
 
-func TestParseActionReadsLooseValues(t *testing.T) {
-	request := parseAction(json.RawMessage(`{"action":"find","id":"ab","value":42}`))
-	if request.Action != "find" || request.ID != "ab" || request.Value == nil || *request.Value != "42" {
-		t.Fatalf("%+v", request)
-	}
-	if request := parseAction(json.RawMessage(`{"action":"new","value":null}`)); request.Value != nil {
-		t.Fatal("a null value must open a blank tab")
-	}
-	if request := parseAction(nil); request.Action != "" {
-		t.Fatalf("%+v", request)
+func TestAFailedStartClosesTheDevToolsClient(t *testing.T) {
+	c := settings(t)
+	c.Ports.Chrome = 1
+	s := (&fakeSession{err: errors.New("no Chrome")}).service(&Service{Config: c})
+	listener, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer listener.Close()
+	go s.serveCDP(listener)
+	client := &http.Client{Timeout: 5 * time.Second}
+	if _, err := client.Get("http://" + listener.Addr().String() + "/json/version"); err == nil {
+		t.Fatal("a client got an answer although Chrome could not start")
 	}
 }
 
-func TestLeadingID(t *testing.T) {
-	for data, want := range map[string]int64{`{"id":1000000001,"result":{}}`: 1000000001, `{"id":7,"result":{}}`: 7} {
-		if got, ok := leadingID([]byte(data)); !ok || got != want {
-			t.Errorf("%s: %d %v", data, got, ok)
-		}
+func TestIdleMemoryIsFreedOnlyAfterTheIdleLimitWithNothingConnected(t *testing.T) {
+	session := &fakeSession{}
+	c := settings(t)
+	c.Idle.After = config.Duration(5 * time.Minute)
+	s := session.service(&Service{Config: c})
+	s.touch()
+	now := time.Now()
+	if s.idleCheck(context.Background(), now.Add(4*time.Minute)) {
+		t.Fatal("freed memory before the idle limit")
 	}
-	if _, ok := leadingID([]byte(`{"method":"Page.frameNavigated"}`)); ok {
-		t.Fatal("an event has no id")
+	release := s.hold()
+	if s.idleCheck(context.Background(), now.Add(time.Hour)) {
+		t.Fatal("freed memory while a client was connected")
+	}
+	release()
+	later := time.Now().Add(6 * time.Minute)
+	if !s.idleCheck(context.Background(), later) || !s.idleCheck(context.Background(), later.Add(time.Minute)) {
+		t.Fatal("did not free memory on each check after the idle limit")
+	}
+	if session.idles.Load() != 2 {
+		t.Fatalf("Idle ran %d times, want 2", session.idles.Load())
 	}
 }

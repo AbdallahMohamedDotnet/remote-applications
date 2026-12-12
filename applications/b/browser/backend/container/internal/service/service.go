@@ -1,125 +1,167 @@
-// Package service is the Browser service. It runs inside the project
-// container and drives the shared Chromium. It serves no page: the drawer's
-// UI is part of the Remote page and talks to this service over one WebSocket
-// that Remote relays (the manifest's `socket` declaration), authenticated by a
-// short-lived ticket the host backend mints.
+// Package service is the way in to the project's browser session:
 //
-// One socket per viewer carries everything, so nothing polls: DevTools
-// commands and events for the viewed tab, screencast frames (binary), tab
-// list updates pushed as Chromium reports them, and the small requests the
-// toolbar makes (open a tab, navigate, list local web servers). Agents in the
-// container use the loopback HTTP API through the `browser` command.
+//   - The drawer's WebSocket, which Remote relays to the drawer port, carries
+//     VNC to and from the display. Remote's relay checks the viewer's session
+//     and project, and it is the only thing outside this container that can
+//     reach the port: Remote isolates project containers' ports on the LXD
+//     bridge from one another (port isolation in its futrx-workspace profile),
+//     so no other project can connect.
+//   - The DevTools port on loopback carries the Chrome DevTools Protocol to
+//     Chrome, for agents and any CDP client in the container.
+//
+// Either starts the session. It is never stopped: once neither has been used
+// for the idle time, Idle runs to move its memory out. Ports, limits and
+// times come from config.json.
 package service
 
 import (
+	"bufio"
 	"context"
-	"encoding/base64"
 	"errors"
-	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"futrx.local/catalog/applications/browser/backend/container/internal/chrome"
-	"futrx.local/catalog/applications/browser/backend/container/internal/devtools"
+	"futrx.local/catalog/applications/browser/backend/container/internal/config"
 	"futrx.local/catalog/applications/browser/backend/container/internal/websocket"
 )
 
-const (
-	// startTimeout bounds one launch of Chromium.
-	startTimeout = 60 * time.Second
-	// maxViewerMessageBytes bounds one message from a drawer.
-	maxViewerMessageBytes = 1 << 20
-	// maxChromiumMessageBytes bounds one message from Chromium; screencast
-	// frames are the largest.
-	maxChromiumMessageBytes = 256 << 20
-	// editorPort is the workspace editor's port, kept out of port discovery.
-	editorPort = 8842
-	// desktopSocket is QA's headed desktop, relayed to /ws/desktop.
-	desktopSocket = "/run/remote-browser-qa/desktop.sock"
-)
-
-// Config is the service's environment.
-type Config struct {
-	Port      int
-	Bind      string
-	CDPPort   int
-	IdleLimit time.Duration
-	// Token is shared with the host backend, which mints tickets with it.
-	// Without one only callers inside the container are accepted.
-	Token []byte
-	Log   io.Writer
-}
-
-// ConfigFromEnv reads the configuration Remote's service unit provides.
-func ConfigFromEnv() Config {
-	config := Config{
-		Port:      chrome.PortFromEnv("BROWSER_PORT", 8856),
-		Bind:      os.Getenv("BROWSER_BIND"),
-		CDPPort:   chrome.PortFromEnv("BROWSER_CDP_PORT", 9222),
-		IdleLimit: 20 * time.Minute,
-		Log:       os.Stderr,
-	}
-	if config.Bind == "" {
-		config.Bind = "0.0.0.0"
-	}
-	if ms, err := strconv.Atoi(os.Getenv("BROWSER_IDLE_MS")); err == nil && ms > 0 {
-		config.IdleLimit = time.Duration(ms) * time.Millisecond
-	}
-	encoded := os.Getenv("BROWSER_ACCESS_TOKEN_B64")
-	token, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		token, err = base64.RawStdEncoding.DecodeString(encoded)
-	}
-	if err != nil {
-		fmt.Fprintln(config.Log, "remote-browser: BROWSER_ACCESS_TOKEN_B64 is not base64; only loopback callers are accepted")
-		token = nil
-	}
-	config.Token = token
-	return config
-}
-
-// Launcher starts and stops Chromium.
-type Launcher interface {
-	Start(ctx context.Context) error
-	Stop(ctx context.Context) error
-}
-
-// Service is one running Browser service.
+// Service serves the drawer and DevTools clients.
 type Service struct {
-	config   Config
-	launcher Launcher
-	chrome   *devtools.Endpoint
-	tickets  ticketBook
-	api      *api
-	// activity is when the service was last used, in Unix milliseconds.
-	activity atomic.Int64
-	// listListeners runs `ss`; replaced in tests.
-	listListeners func(ctx context.Context) (string, error)
+	Config    config.Config
+	VNCSocket string
+	// Start starts the session and returns once Chrome's DevTools answer.
+	Start func(context.Context) error
+	// Idle frees the idle session's memory without stopping it.
+	Idle func(context.Context) error
 
-	startMu  sync.Mutex
-	starting *startCall
+	mu       sync.Mutex
+	starting *startCall // the start in progress, shared by everyone who asks
 
-	// closeMu serializes tab closes, so the last tab is always replaced.
-	closeMu sync.Mutex
+	activity    atomic.Int64 // when a connection last opened or closed, Unix ms
+	connections atomic.Int64
+}
 
-	// mu guards everything below and every viewer's state.
-	mu                 sync.Mutex
-	viewers            map[*viewer]struct{}
-	shared             *session
-	discovery          *websocket.Conn
-	discovering        bool
-	publishTimer       *time.Timer
-	publishVersion     int
-	nextViewportOrder  int
-	desktopViewers     int
-	lastDesktopTab     string
-	checkingForeground bool
+// Run serves until ctx ends.
+func (s *Service) Run(ctx context.Context) error {
+	relay, err := net.Listen("tcp", ":"+strconv.Itoa(s.Config.Ports.Drawer))
+	if err != nil {
+		return err
+	}
+	cdp, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Config.Ports.DevTools)))
+	if err != nil {
+		relay.Close()
+		return err
+	}
+	s.touch()
+	if err := s.writeDiscovery(); err != nil {
+		log.Printf("write %s for tools that find Chrome on their own: %v", s.Config.Discovery.File, err)
+	}
+	server := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}
+	go s.serveCDP(cdp)
+	go s.watchIdle(ctx)
+	go func() {
+		<-ctx.Done()
+		server.Close()
+		cdp.Close()
+	}()
+	if err := server.Serve(relay); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// ServeHTTP admits Remote's two relayed WebSockets: the drawer's display at
+// /ws and the settings page's rules for agents at /instructions.
+func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	handlers := map[string]func(*websocket.Conn){"/ws": s.relayDisplay, "/instructions": s.serveInstructions}
+	handle, ok := handlers[r.URL.Path]
+	if !ok || r.Header.Get("Upgrade") == "" {
+		http.NotFound(w, r)
+		return
+	}
+	conn, err := websocket.Accept(w, r, max(s.Config.Drawer.MaxMessageBytes, s.Config.Rules.MaxBytes+1024))
+	if err != nil {
+		return
+	}
+	go handle(conn)
+}
+
+// relayDisplay carries VNC between a viewer and the display.
+func (s *Service) relayDisplay(conn *websocket.Conn) {
+	defer conn.Close()
+	defer s.hold()()
+	if err := s.start(); err != nil {
+		log.Printf("start the browser for a viewer: %v", err)
+		return
+	}
+	display, err := net.Dial("unix", s.VNCSocket)
+	if err != nil {
+		log.Printf("connect to the display: %v", err)
+		return
+	}
+	defer display.Close()
+	go func() {
+		defer conn.Close()
+		buffer := make([]byte, 64<<10)
+		for {
+			n, err := display.Read(buffer)
+			if n > 0 && conn.WriteMessage(websocket.Binary, buffer[:n]) != nil || err != nil {
+				return
+			}
+		}
+	}()
+	for {
+		opcode, data, err := conn.ReadMessage()
+		if err != nil {
+			return
+		}
+		if opcode == websocket.Binary {
+			if _, err := display.Write(data); err != nil {
+				return
+			}
+		}
+	}
+}
+
+// serveCDP passes each DevTools client to Chrome. Chrome builds its
+// WebSocket URLs from the request's Host header, so clients come back here.
+func (s *Service) serveCDP(listener net.Listener) {
+	for {
+		client, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		go s.proxyCDP(client)
+	}
+}
+
+func (s *Service) proxyCDP(client net.Conn) {
+	defer client.Close()
+	defer s.hold()()
+	if err := s.start(); err != nil {
+		log.Printf("start the browser for a DevTools client: %v", err)
+		return
+	}
+	upstream, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Config.Ports.Chrome)))
+	if err != nil {
+		log.Printf("connect to Chrome's DevTools: %v", err)
+		return
+	}
+	defer upstream.Close()
+	reader := bufio.NewReader(client)
+	if err := s.forwardRequestLine(reader, upstream); err != nil {
+		return
+	}
+	done := make(chan struct{}, 2)
+	go func() { io.Copy(upstream, reader); done <- struct{}{} }()
+	go func() { io.Copy(client, upstream); done <- struct{}{} }()
+	<-done
 }
 
 type startCall struct {
@@ -127,121 +169,61 @@ type startCall struct {
 	err  error
 }
 
-// New returns a service that launches Chromium with launcher.
-func New(config Config, launcher Launcher) *Service {
-	if config.Log == nil {
-		config.Log = io.Discard
-	}
-	s := &Service{
-		config:        config,
-		launcher:      launcher,
-		chrome:        devtools.NewEndpoint(config.CDPPort),
-		tickets:       ticketBook{used: map[string]int64{}},
-		viewers:       map[*viewer]struct{}{},
-		listListeners: runSS,
-	}
-	s.touch()
-	s.api = &api{
-		authorized:    s.authorizedHTTP,
-		loopback:      isLoopback,
-		ports:         s.listPorts,
-		tabs:          s.agentTabs,
-		sharedContext: s.sharedContext,
-		action:        s.action,
-		cursor:        s.publishCursor,
-		touch:         s.touch,
-	}
-	return s
-}
-
-func (s *Service) touch() {
-	s.activity.Store(time.Now().UnixMilli())
-}
-
-func (s *Service) idleFor() time.Duration {
-	return time.Since(time.UnixMilli(s.activity.Load()))
-}
-
-// ServeHTTP serves the loopback API and the viewers' WebSocket upgrades.
-func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Upgrade") != "" {
-		s.upgrade(w, r)
-		return
-	}
-	s.api.ServeHTTP(w, r)
-}
-
-func (s *Service) upgrade(w http.ResponseWriter, r *http.Request) {
-	s.touch()
-	ticket := r.URL.Query().Get("ticket")
-	viewerID := ""
-	if ticket != "" {
-		viewerID = s.tickets.redeem(s.config.Token, ticket, time.Now())
-	} else if isLoopback(r) {
-		viewerID = randomUUID()
-	}
-	desktop := r.URL.Path == "/ws/desktop" && ticket != ""
-	if (!desktop && r.URL.Path != "/ws") || r.Header.Get("Sec-WebSocket-Key") == "" || viewerID == "" {
-		w.Header().Set("Connection", "close")
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	conn, err := websocket.Accept(w, r, maxViewerMessageBytes)
-	if err != nil {
-		return
-	}
-	if desktop {
-		go s.relayDesktop(conn)
-		return
-	}
-	s.openViewer(conn, viewerID)
-}
-
-// Run serves until ctx ends, with the idle shutdown and QA's desktop watch.
-func (s *Service) Run(ctx context.Context) error {
-	listener, err := net.Listen("tcp", net.JoinHostPort(s.config.Bind, strconv.Itoa(s.config.Port)))
-	if err != nil {
-		return err
-	}
-	server := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}
-	go s.stopWhenIdle(ctx)
-	go s.watchDesktopForeground(ctx)
-	go func() {
-		<-ctx.Done()
-		server.Close()
-	}()
-	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	return nil
-}
-
-// startBrowser launches Chromium once however many callers ask at a time.
-func (s *Service) startBrowser(ctx context.Context) error {
-	s.startMu.Lock()
+// start starts the session once however many callers ask at a time.
+func (s *Service) start() error {
+	s.mu.Lock()
 	call := s.starting
 	if call == nil {
 		call = &startCall{done: make(chan struct{})}
 		s.starting = call
 		go func() {
-			launch, cancel := context.WithTimeout(context.Background(), startTimeout)
-			call.err = s.launcher.Start(launch)
+			ctx, cancel := context.WithTimeout(context.Background(), s.Config.Session.StartTimeout.Std())
+			call.err = s.Start(ctx)
 			cancel()
-			s.startMu.Lock()
+			s.mu.Lock()
 			s.starting = nil
-			s.startMu.Unlock()
+			s.mu.Unlock()
 			close(call.done)
 		}()
 	}
-	s.startMu.Unlock()
-	select {
-	case <-call.done:
-		return call.err
-	case <-ctx.Done():
-		return ctx.Err()
+	s.mu.Unlock()
+	<-call.done
+	return call.err
+}
+
+// hold counts an open connection until the returned function is called.
+func (s *Service) hold() func() {
+	s.connections.Add(1)
+	s.touch()
+	return func() {
+		s.connections.Add(-1)
+		s.touch()
 	}
 }
 
-func (s *Service) logf(format string, args ...any) {
-	fmt.Fprintf(s.config.Log, "remote-browser: "+format+"\n", args...)
+func (s *Service) touch() { s.activity.Store(time.Now().UnixMilli()) }
+
+func (s *Service) watchIdle(ctx context.Context) {
+	ticker := time.NewTicker(s.Config.Idle.CheckEvery.Std())
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			s.idleCheck(ctx, now)
+		}
+	}
+}
+
+// idleCheck runs Idle when nothing has been connected for the idle time. It
+// runs again at each check after, since pages keep running in the background.
+func (s *Service) idleCheck(ctx context.Context, now time.Time) bool {
+	if s.connections.Load() > 0 || now.Sub(time.UnixMilli(s.activity.Load())) <= s.Config.Idle.After.Std() {
+		return false
+	}
+	if err := s.Idle(ctx); err != nil {
+		log.Printf("free the idle browser's memory: %v", err)
+	}
+	return true
 }

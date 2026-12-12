@@ -1,58 +1,81 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import activate from '../scripts/main.js';
-import { LinkFactory } from '../scripts/connection/linkFactory.js';
-import { WebAddress } from '../scripts/view/webAddress.js';
+import activate, { BrowserExtension } from '../scripts/main.js';
 
-test('the drawer registers for projects with a running backend', () => {
-  let registered;
+const SETTINGS = 'project.settings.panel';
+
+// host is a Remote with drawers and slots, Browser installed in project p1.
+const host = () => {
+  const registered = { panels: [] };
   const remote = {
-    ui: { registerDrawer: options => { registered = options; return () => 'disposed'; } },
-    backend: { available: true },
+    slots: { projectSettingsPanel: SETTINGS },
+    ui: {
+      registerDrawer: (options) => { registered.drawer = options; return () => { registered.drawerDisposed = true; }; },
+      register: (slot, render, options) => { registered.panels.push({ slot, render, ...options }); return () => { registered.panelDisposed = true; }; },
+    },
+    install: { global: false, projectIds: ['p1'] },
+    application: { id: 'browser' },
   };
-  const dispose = activate(remote);
-  assert.equal(dispose(), 'disposed');
-  assert.equal(registered.id, 'browser');
-  assert.equal(registered.when({ projectId: 'p1' }), true);
-  assert.equal(registered.when({}), false, 'chats outside a project have no Browser');
-  remote.backend.available = false;
-  assert.equal(registered.when({ projectId: 'p1' }), false);
+  return { remote, registered };
+};
+
+test('the drawer registers for projects that have Browser installed', () => {
+  const { remote, registered } = host();
+  activate(remote);
+  assert.equal(registered.drawer.id, 'browser');
+  assert.equal(registered.drawer.when({ projectId: 'p1' }), true);
+  assert.equal(registered.drawer.when({ projectId: 'p2' }), false, 'projects without Browser have no drawer');
+  assert.equal(registered.drawer.when({}), false, 'chats outside a project have no Browser');
 });
 
-test('hosts without drawers get nothing registered', () => {
-  assert.equal(activate({ ui: {}, backend: { available: true } }), undefined);
+test('the rules for agents are a panel on the settings page of projects that have Browser', () => {
+  const { remote, registered } = host();
+  activate(remote);
+  const [panel] = registered.panels;
+  assert.equal(registered.panels.length, 1);
+  assert.equal(panel.slot, SETTINGS);
+  assert.equal(panel.when({ slot: SETTINGS, scope: 'project', projectId: 'p1' }), true);
+  assert.equal(panel.when({ slot: SETTINGS, scope: 'project', projectId: 'p2' }), false, 'projects without Browser have no panel');
+  assert.equal(panel.when({ slot: SETTINGS, scope: 'global' }), false, 'server settings have no project rules');
 });
 
-test('tickets are minted for the device, and report the viewer ID', async t => {
-  globalThis.window ??= { location: { origin: 'https://remote.example' } };
-  t.after(() => { if (globalThis.window?.location?.origin === 'https://remote.example') delete globalThis.window; });
-  const calls = [];
-  const viewers = [];
-  const backend = {
-    call: async (path, options) => { calls.push([path, options]); return { ticket: 'T', viewerId: 'V' }; },
-    url: (path, target) => `/api/projects/${target.projectId}/applications/a1/backend/${path}`,
-  };
-  const links = new LinkFactory(backend, 'p1', 'device-1', id => viewers.push(id));
-  assert.equal(await links.ticket(), 'T');
-  assert.deepEqual(calls, [['ticket', { projectId: 'p1', query: { device: 'device-1' } }]]);
-  assert.deepEqual(viewers, ['V']);
-  assert.equal(links.socketUrl(), 'wss://remote.example/api/projects/p1/applications/a1/socket/ws');
-
-  backend.call = async () => ({ ticket: 'T2', context: 'legacy' });
-  await links.ticket();
-  assert.deepEqual(viewers, ['V', 'legacy'], 'older backends name the viewer `context`');
+test('one disposer removes the drawer and the panel', () => {
+  const { remote, registered } = host();
+  activate(remote)();
+  assert.equal(registered.drawerDisposed, true);
+  assert.equal(registered.panelDisposed, true);
 });
 
-test('typed addresses become URLs or searches', () => {
-  for (const [typed, url] of [
-    ['https://example.test/a', 'https://example.test/a'],
-    ['HTTP://example.test', 'HTTP://example.test'],
-    ['example.test/path', 'https://example.test/path'],
-    ['localhost:3000', 'https://localhost:3000'],
-    ['[::1]:8080/', 'https://[::1]:8080/'],
-    ['  what is go  ', 'https://www.google.com/search?q=what%20is%20go'],
-  ]) assert.equal(WebAddress.resolve(typed), url, typed);
-  assert.equal(WebAddress.resolve('   '), undefined);
-  assert.equal(WebAddress.host('https://www.example.test:8443/x'), 'example.test:8443');
-  assert.equal(WebAddress.host('not a url'), 'not a url');
+test('hosts with neither drawers nor slots get nothing registered', () => {
+  assert.equal(activate({ ui: {}, application: { id: 'browser' } }), undefined);
+});
+
+// installs answers the project's application list the way Remote's API does.
+const installs = (list) => async (path, options) => {
+  assert.equal(path, '/api/projects/p1/applications');
+  assert.equal(options.credentials, 'same-origin');
+  return { ok: true, json: async () => list };
+};
+
+test('the display socket is Remote\'s relay for the project\'s running Browser, with no ticket', async () => {
+  const fetchJSON = installs([
+    { id: 'old', applicationId: 'browser', scope: 'project', status: 'stopped' },
+    { id: 'mysql1', applicationId: 'mysql', scope: 'project', status: 'running' },
+    { id: 'b1', applicationId: 'browser', scope: 'project', status: 'running' },
+  ]);
+  assert.equal(await BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', fetchJSON),
+    'wss://remote.example/api/projects/p1/applications/b1/socket/ws');
+  assert.match(await BrowserExtension.socketUrl('browser', 'p1', 'http://127.0.0.1:8080', fetchJSON), /^ws:\/\/127\.0\.0\.1:8080\//, 'plain HTTP pages use ws:');
+});
+
+test('without a running Browser in the project there is no socket', async () => {
+  await assert.rejects(BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', installs([])), /not running/);
+  const denied = async () => ({ ok: false, status: 403 });
+  await assert.rejects(BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', denied), /403/);
+});
+
+test('the rules panel uses the same relay at /instructions', async () => {
+  const fetchJSON = installs([{ id: 'b1', applicationId: 'browser', scope: 'project', status: 'running' }]);
+  assert.equal(await BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', fetchJSON, 'instructions'),
+    'wss://remote.example/api/projects/p1/applications/b1/socket/instructions');
 });
