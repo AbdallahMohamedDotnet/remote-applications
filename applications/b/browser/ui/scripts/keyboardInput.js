@@ -2,7 +2,8 @@
 // on-screen keyboard, so a hidden text field does. What is typed into it,
 // including autocorrect and predictive text, reaches Chrome as key presses.
 // The field always holds some filler text, so Backspace has something to
-// delete and produces an input event.
+// delete and produces an input event. What is pasted into it goes through
+// the display's clipboard instead of being typed.
 
 const FILLER = "_".repeat(64);
 const BACKSPACE = 0xff08;
@@ -23,8 +24,9 @@ export class KeyboardInput {
   /**
    * @param {HTMLElement} host Where the hidden field goes.
    * @param {() => object | undefined} rfb The connected noVNC client, if any.
+   * @param {(text: string) => void} [onPaste] Pastes text into Chrome.
    */
-  constructor(host, rfb) {
+  constructor(host, rfb, onPaste) {
     this.#rfb = rfb;
     const field = document.createElement("textarea");
     field.setAttribute("aria-label", "Type into the browser");
@@ -36,6 +38,10 @@ export class KeyboardInput {
       "resize:none;font-size:16px;pointer-events:none;caret-color:transparent;";
     field.addEventListener("input", () => this.#input());
     field.addEventListener("keydown", (event) => this.#keydown(event));
+    field.addEventListener("paste", (event) => {
+      event.preventDefault();
+      onPaste?.(event.clipboardData?.getData("text/plain") ?? "");
+    });
     // A tap on the display would focus noVNC's canvas and close the
     // keyboard; it should not while the keyboard is open.
     field.addEventListener("focus", () => this.#setCanvasFocus(false));

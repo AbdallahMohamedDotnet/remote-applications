@@ -168,9 +168,7 @@ func (s *Session) Run(ctx context.Context) error {
 		}
 		return err
 	}
-	d := s.config.Display
-	if err := start("Xvnc", s.display(), "-geometry", fmt.Sprintf("%dx%d", d.Width, d.Height), "-depth", strconv.Itoa(d.Depth),
-		"-nolisten", "tcp", "-rfbport", "-1", "-rfbunixpath", s.VNCSocket(), "-rfbunixmode", "0600", "-SecurityTypes", "None"); err != nil {
+	if err := start("Xvnc", s.xvncArguments()...); err != nil {
 		return err
 	}
 	for {
@@ -197,6 +195,16 @@ func (s *Session) Run(ctx context.Context) error {
 	case err := <-exited:
 		return err
 	}
+}
+
+// xvncArguments start the display with VNC only on its Unix socket, which
+// only root can open. Only what Chrome copies reaches the drawers'
+// clipboards, not every selection (SendPrimary).
+func (s *Session) xvncArguments() []string {
+	d := s.config.Display
+	return []string{s.display(), "-geometry", fmt.Sprintf("%dx%d", d.Width, d.Height), "-depth", strconv.Itoa(d.Depth),
+		"-nolisten", "tcp", "-rfbport", "-1", "-rfbunixpath", s.VNCSocket(), "-rfbunixmode", "0600", "-SecurityTypes", "None",
+		"-SendPrimary=0"}
 }
 
 // chromeArguments are the profile and DevTools port, then config.json's flags.

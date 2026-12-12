@@ -128,6 +128,16 @@ func TestChromeRestoresItsSessionAndServesDevToolsOnLoopback(t *testing.T) {
 	}
 }
 
+func TestTheDisplayServesVNCOnlyOnItsSocketAndSendsOnlyCopies(t *testing.T) {
+	s := testSession(t)
+	args := strings.Join(s.xvncArguments(), " ")
+	for _, want := range []string{"-rfbport -1", "-rfbunixpath " + s.VNCSocket(), "-rfbunixmode 0600", "-nolisten tcp", "-SendPrimary=0"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("Xvnc lacks %s: %s", want, args)
+		}
+	}
+}
+
 func TestReclaimAsksForAllOfTheSessionsMemory(t *testing.T) {
 	s := testSession(t)
 	if err := s.Reclaim(context.Background()); err != nil {

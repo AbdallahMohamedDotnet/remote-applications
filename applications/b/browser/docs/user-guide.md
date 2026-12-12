@@ -41,8 +41,9 @@ drawer.
 | Use it on a phone | Swipe to scroll, tap to click, the drawer's keyboard button to type | The keyboard stays open while you tap the page; tap the button again to close it |
 | Set rules for agents | **Project settings → Settings → Browser instructions for agents** | Replaces Browser's default rules for this project; agents read them before using the browser. **Use the defaults**, then **Save**, goes back. Browser must be running in the project |
 | Find agents' files | `/workspace/.browser` in the project | `downloads/`, `screenshots/`, `recordings/`, `uploads/` and `scripts/`; every download lands in `downloads/` |
-| Paste into a page | The drawer's paste button | Pastes this device's clipboard into the focused field |
-| Copy from a page | Copy in Chrome | Reaches this device's clipboard when the browser allows it |
+| Paste into a page | Cmd+V on a Mac, iPhone or iPad keyboard, Ctrl+V on others; on touch screens the drawer's paste button or the on-screen keyboard's paste | Pastes this device's clipboard into the focused field |
+| Copy from a page | Cmd+C or Ctrl+C (X to cut), or Copy in Chrome's menu | Goes to this device's clipboard. If the device refuses, tap **Copy to this device** in the drawer's header |
+| Other shortcuts on a Mac | Cmd+A, Cmd+Z, Cmd+F and the rest | Reach Chrome as Ctrl+A, Ctrl+Z, Ctrl+F |
 | Automate it | CDP at `http://127.0.0.1:9222` | Inside the project container |
 | Keep site sessions | Reopen the drawer later | Tabs and sign-ins stay, also across restarts |
 | Low memory when idle | Close the drawer, disconnect agents | After 5 minutes Chrome's memory moves to swap; it keeps running, and the first click after takes about a second |

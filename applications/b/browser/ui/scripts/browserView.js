@@ -1,17 +1,16 @@
 // The project's headed Chrome in the drawer, shown and driven over VNC with
 // noVNC. Everything on screen is Chrome's own window, and a person's input
 // reaches it as real keyboard and mouse events. On a phone, a swipe scrolls,
-// a tap clicks and the keyboard button opens the on-screen keyboard.
+// a tap clicks and the keyboard button opens the on-screen keyboard. Copy and
+// paste reach this device's clipboard on any device (clipboardInput.js).
 
 import settings from "../config.json" with { type: "json" };
+import { ClipboardInput } from "./clipboardInput.js";
 import { KeyboardInput } from "./keyboardInput.js";
 import { TouchInput } from "./touchInput.js";
 
-// X keysyms for the paste shortcut.
-const CONTROL_L = 0xffe3;
-const KEY_V = 0x0076;
-
 const KEYBOARD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>';
+const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 const PASTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>';
 
 export class BrowserView {
@@ -29,6 +28,8 @@ export class BrowserView {
   #observer;
   #touch;
   #keyboard;
+  #clipboard;
+  #coarse;
   #visibilityChanged = () => this.#checkVisible();
 
   /**
@@ -50,12 +51,11 @@ export class BrowserView {
     root.append(this.#screen);
     host.replaceChildren(root);
     this.#touch = new TouchInput(this.#screen);
-    this.#keyboard = new KeyboardInput(root, () => this.#rfb);
-    const actions = [{ id: "paste", label: "Paste into the browser", icon: PASTE, onClick: () => void this.#paste() }];
-    if (window.matchMedia?.("(any-pointer: coarse)").matches) {
-      actions.unshift({ id: "keyboard", label: "Keyboard", icon: KEYBOARD, onClick: () => this.#keyboard.toggle() });
-    }
-    setActions?.(actions);
+    this.#clipboard = new ClipboardInput(root, () => this.#rfb, { onOffer: () => this.#showActions() });
+    this.#keyboard = new KeyboardInput(root, () => this.#rfb, (text) => this.#clipboard.paste(text));
+    // Touch screens have no copy and paste shortcuts: they get buttons.
+    this.#coarse = Boolean(window.matchMedia?.("(any-pointer: coarse)").matches);
+    this.#showActions();
     // A closed drawer has no size. Disconnect then, so the browser can stop
     // when nobody uses it.
     this.#observer = new ResizeObserver(this.#visibilityChanged);
@@ -70,6 +70,7 @@ export class BrowserView {
     document.removeEventListener("visibilitychange", this.#visibilityChanged);
     this.#touch.dispose();
     this.#keyboard.dispose();
+    this.#clipboard.dispose();
     this.#disconnect();
     this.#setActions?.(null);
     this.#host.replaceChildren();
@@ -108,8 +109,7 @@ export class BrowserView {
         this.#rfb = undefined;
         this.#retry();
       });
-      // Text copied in Chrome reaches this device's clipboard when allowed.
-      rfb.addEventListener("clipboard", (event) => void navigator.clipboard?.writeText(event.detail.text).catch(() => {}));
+      rfb.addEventListener("clipboard", (event) => this.#clipboard.remoteCopied(event.detail.text));
       this.#rfb = rfb;
     } catch {
       this.#retry();
@@ -133,23 +133,31 @@ export class BrowserView {
     rfb?.disconnect();
   }
 
+  // The header's buttons: on touch screens the keyboard and paste, and copy
+  // whenever this device refused what Chrome copied.
+  #showActions() {
+    if (this.#disposed) return;
+    const actions = [];
+    if (this.#clipboard.offered) actions.push({ id: "copy", label: "Copy to this device", icon: COPY, onClick: () => void this.#copy() });
+    if (this.#coarse) {
+      actions.push({ id: "keyboard", label: "Keyboard", icon: KEYBOARD, onClick: () => this.#keyboard.toggle() });
+      actions.push({ id: "paste", label: "Paste into the browser", icon: PASTE, onClick: () => void this.#paste() });
+    }
+    this.#setActions?.(actions);
+  }
+
   /** Pastes this device's clipboard into the focused field in Chrome. */
   async #paste() {
-    const rfb = this.#rfb;
-    if (!rfb) return;
-    let text;
-    try {
-      text = await navigator.clipboard.readText();
-    } catch {
+    if (!this.#rfb) return;
+    if (!(await this.#clipboard.pasteFromDevice())) {
       this.#status("Allow clipboard access to paste", true);
       return;
     }
-    if (!text || rfb !== this.#rfb) return;
-    rfb.clipboardPasteFrom(text);
-    rfb.sendKey(CONTROL_L, "ControlLeft", true);
-    rfb.sendKey(KEY_V, "KeyV");
-    rfb.sendKey(CONTROL_L, "ControlLeft", false);
-    if (!this.#keyboard.open) rfb.focus();
+    if (!this.#keyboard.open) this.#rfb?.focus();
+  }
+
+  async #copy() {
+    if (!(await this.#clipboard.copyOffered())) this.#status("This device did not allow copying", true);
   }
 
   #status(label, active) {
