@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createShellConnection } from "./connection.js";
+import { createShellConnection } from "../../../../ui/scripts/shell/connection.js";
 
 const encode = (text) => Buffer.from(text).toString("base64");
 const decode = (bytes) => Buffer.from(bytes).toString();

@@ -1,4 +1,4 @@
-import { SEARCH_OPTIONS } from "./config/terminal.js";
+import { SEARCH_OPTIONS } from "./config.js";
 
 function isFindShortcut(event) {
   return (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&

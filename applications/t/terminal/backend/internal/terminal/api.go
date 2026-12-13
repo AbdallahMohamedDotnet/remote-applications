@@ -1,11 +1,11 @@
 //go:build linux
 
-// Package api serves Terminal's shell routes. Remote's project routes have
+// Package terminal serves Terminal's shell routes. Remote's project routes have
 // already checked that the caller is a member of this installation's project;
 // as with the shell built into Remote before, any member may use it. The
 // shells themselves live in the container's remote-terminal service, which
 // validates every request; this backend only relays them.
-package api
+package terminal
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 	"net/url"
 	"sync"
 
-	"futrx.local/catalog/applications/terminal/backend/config"
-	"futrx.local/catalog/applications/terminal/backend/containerio"
+	"futrx.local/catalog/applications/terminal/backend/internal/config"
+	"futrx.local/catalog/applications/terminal/backend/internal/containerio"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )

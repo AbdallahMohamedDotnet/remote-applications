@@ -1,8 +1,8 @@
-import { FitAddon } from "../vendor/addon-fit.mjs";
-import { SearchAddon } from "../vendor/addon-search.mjs";
-import { Terminal } from "../vendor/xterm.mjs";
-import { THEME } from "./config/terminal.js";
-import { createTerminalFind } from "./terminalFind.js";
+import { FitAddon } from "../../vendor/addon-fit.mjs";
+import { SearchAddon } from "../../vendor/addon-search.mjs";
+import { Terminal } from "../../vendor/xterm.mjs";
+import { THEME } from "./config.js";
+import { createTerminalFind } from "./find.js";
 
 const FIND_MARKUP = `
   <div class="find" role="search" aria-label="Find in terminal" hidden>

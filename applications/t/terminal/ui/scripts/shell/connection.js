@@ -1,5 +1,5 @@
 import { afterFailure, retryDelayMs } from "./reconnect.js";
-import { decodeOutput } from "./shellApi.js";
+import { decodeOutput } from "./api.js";
 
 /**
  * Keeps one drawer attached to its chat's shell. Output is read by offset in

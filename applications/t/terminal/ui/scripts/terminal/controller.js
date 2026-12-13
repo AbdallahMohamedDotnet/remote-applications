@@ -1,5 +1,5 @@
-import { STATUS_LABELS } from "../config/drawer.js";
-import { workspaceLocation } from "../workspacePath.js";
+import { STATUS_LABELS } from "../drawer/config.js";
+import { workspaceLocation } from "../workspace/path.js";
 
 export function mountTerminal(body, context, { reachable, createApi, createView, createConnection }) {
   if (!reachable) {
