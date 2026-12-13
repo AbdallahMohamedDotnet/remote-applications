@@ -1,6 +1,6 @@
 //go:build linux
 
-package api
+package terminal
 
 import (
 	"io"
@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"futrx.local/catalog/applications/terminal/backend/containerio"
+	"futrx.local/catalog/applications/terminal/backend/internal/containerio"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -30,7 +30,7 @@ func TestTerminalBrowser(t *testing.T) {
 	_, source, _, _ := runtime.Caller(0)
 	binary, socket, workspace := filepath.Join(t.TempDir(), "remote-terminal"), filepath.Join(t.TempDir(), "run", "terminal.sock"), t.TempDir()
 	build := exec.Command("go", "build", "-o", binary, "./container/cmd/remote-terminal")
-	build.Dir = filepath.Join(filepath.Dir(source), "..")
+	build.Dir = filepath.Join(filepath.Dir(source), "../..")
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build the container command: %v\n%s", err, output)
 	}
@@ -57,7 +57,7 @@ func TestTerminalBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { bridge.Close() })
-	ui := filepath.Join(filepath.Dir(source), "../../ui")
+	ui := filepath.Join(filepath.Dir(source), "../../../ui")
 
 	mux := http.NewServeMux()
 	mux.Handle("/ui/", http.StripPrefix("/ui/", http.FileServer(http.Dir(ui))))

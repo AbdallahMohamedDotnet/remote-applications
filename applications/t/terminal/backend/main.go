@@ -6,14 +6,14 @@
 package main
 
 import (
-	appAPI "futrx.local/catalog/applications/terminal/backend/api"
-	"futrx.local/catalog/applications/terminal/backend/containerio"
+	"futrx.local/catalog/applications/terminal/backend/internal/containerio"
+	"futrx.local/catalog/applications/terminal/backend/internal/terminal"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications/rpc"
 )
 
 func main() {
-	rpc.Serve(appAPI.New(func(container string) appAPI.Relay {
+	rpc.Serve(terminal.New(func(container string) terminal.Relay {
 		bridge := containerio.NewBridge(containerio.BridgeCommand(container))
 		go bridge.Warm()
 		return bridge

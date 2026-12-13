@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-// Run through backend/api's TestTerminalBrowser, which serves ui/ and the
+// Run through backend/internal/terminal's TestTerminalBrowser, which serves ui/ and the
 // backend routes with a local shell.
 const base = process.env.FUTRX_TERMINAL_URL;
 

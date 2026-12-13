@@ -15,7 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"futrx.local/catalog/applications/terminal/backend/config"
+	"futrx.local/catalog/applications/terminal/backend/internal/config"
 )
 
 // maxFrameBytes matches the container bridge's line limit.

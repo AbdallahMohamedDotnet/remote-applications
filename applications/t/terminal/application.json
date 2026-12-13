@@ -3,7 +3,7 @@
   "name": "Terminal",
   "description": "A shell in the project container, docked beside the chat.",
   "category": "development",
-  "version": "4",
+  "version": "5",
   "icon": "terminal",
   "scopes": ["project", "global"],
   "globallyInstalledInsideContainers": true,

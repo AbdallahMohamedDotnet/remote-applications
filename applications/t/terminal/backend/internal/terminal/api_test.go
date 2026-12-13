@@ -1,6 +1,6 @@
 //go:build linux
 
-package api
+package terminal
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"futrx.local/catalog/applications/terminal/backend/containerio"
+	"futrx.local/catalog/applications/terminal/backend/internal/containerio"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -39,7 +39,7 @@ func containerCommand(t *testing.T) string {
 		}
 		builtBinary = filepath.Join(directory, "remote-terminal")
 		build := exec.Command("go", "build", "-o", builtBinary, "./container/cmd/remote-terminal")
-		build.Dir = filepath.Join(filepath.Dir(source), "..")
+		build.Dir = filepath.Join(filepath.Dir(source), "../..")
 		if output, err := build.CombinedOutput(); err != nil {
 			buildErr = fmt.Errorf("%v\n%s", err, output)
 		}
