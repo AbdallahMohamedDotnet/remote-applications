@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"futrx.local/catalog/applications/code-server/backend/config"
+	"futrx.local/catalog/applications/code-server/backend/internal/config"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -18,7 +18,7 @@ type Store struct {
 	write    func(string, []byte) error
 }
 
-func New(read func(string) ([]byte, error), write func(string, []byte) error) *Store {
+func NewStore(read func(string) ([]byte, error), write func(string, []byte) error) *Store {
 	return &Store{read: read, write: write}
 }
 

@@ -1,30 +1,5 @@
 [
   {
-    "file": "applications/c/code-server/backend/api/api.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/c/code-server/backend/api/api_test.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/c/code-server/backend/config/settings.go",
-    "rule": "private-package",
-    "code": "package config"
-  },
-  {
-    "file": "applications/c/code-server/backend/containerio/settings.go",
-    "rule": "private-package",
-    "code": "package containerio"
-  },
-  {
-    "file": "applications/c/code-server/backend/settings/store.go",
-    "rule": "private-package",
-    "code": "package settings"
-  },
-  {
     "file": "applications/f/file-manager/backend/api/api.go",
     "rule": "private-package",
     "code": "package api"

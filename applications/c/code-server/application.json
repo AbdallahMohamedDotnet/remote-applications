@@ -3,7 +3,7 @@
   "name": "Code Server",
   "description": "Optional VS Code editor for a project workspace.",
   "category": "development",
-  "version": "13",
+  "version": "14",
   "icon": "code",
   "scopes": ["project"],
   "install": "infra/install.sh",

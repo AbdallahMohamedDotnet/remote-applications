@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const installer = fs.readFileSync(new URL('./migrate-settings.cjs', import.meta.url), 'utf8');
-const writer = fs.readFileSync(new URL('../backend/containerio/write-settings.js', import.meta.url), 'utf8');
+const writer = fs.readFileSync(new URL('../backend/internal/containerio/write-settings.js', import.meta.url), 'utf8');
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'code-server-settings-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

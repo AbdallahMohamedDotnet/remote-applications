@@ -8,7 +8,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"futrx.local/catalog/applications/code-server/backend/config"
+	"futrx.local/catalog/applications/code-server/backend/internal/config"
 )
 
 // The command is fixed: browser input is supplied only on stdin, never used

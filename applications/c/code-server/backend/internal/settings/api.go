@@ -1,4 +1,4 @@
-package api
+package settings
 
 import (
 	"encoding/json"
@@ -6,8 +6,7 @@ import (
 	"net/http"
 	"sync"
 
-	"futrx.local/catalog/applications/code-server/backend/config"
-	appsettings "futrx.local/catalog/applications/code-server/backend/settings"
+	"futrx.local/catalog/applications/code-server/backend/internal/config"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -52,7 +51,7 @@ func (b *API) getSettings(_ applications.Request) applications.Response {
 	defer b.mu.Unlock()
 	settings, err := b.settings.Read()
 	if err != nil {
-		var invalid *appsettings.InvalidStoredError
+		var invalid *InvalidStoredError
 		if errors.As(err, &invalid) {
 			return applications.JSON(http.StatusBadGateway, map[string]string{"error": "Code Server settings on disk are invalid: " + err.Error()})
 		}
@@ -72,7 +71,7 @@ func (b *API) saveSettings(request applications.Request) applications.Response {
 	}
 	settings, err := b.settings.Save([]byte(input.Settings))
 	if err != nil {
-		var invalid *appsettings.InvalidInputError
+		var invalid *InvalidInputError
 		if errors.As(err, &invalid) {
 			return applications.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 		}

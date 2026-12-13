@@ -1,12 +1,10 @@
-package api
+package settings
 
 import (
 	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
-
-	"futrx.local/catalog/applications/code-server/backend/settings"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -30,7 +28,7 @@ func TestSettingsBackendPreservesExistingAndSavesValidatedSettings(t *testing.T)
 		stored = append([]byte(nil), content...)
 		return nil
 	}
-	b := New(settings.New(read, write))
+	b := New(NewStore(read, write))
 	instance := testInstance(t, dir)
 	if err := b.Init(instance); err != nil {
 		t.Fatal(err)
@@ -61,7 +59,7 @@ func TestSettingsBackendPreservesExistingAndSavesValidatedSettings(t *testing.T)
 
 	// Restarts and container replacement keep the backend DataDir. A new
 	// backend must not roll edited settings back to the original install env.
-	restarted := New(settings.New(read, func(string, []byte) error { t.Fatal("initial settings overwritten on restart"); return nil }))
+	restarted := New(NewStore(read, func(string, []byte) error { t.Fatal("initial settings overwritten on restart"); return nil }))
 	if err := restarted.Init(instance); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +68,7 @@ func TestSettingsBackendPreservesExistingAndSavesValidatedSettings(t *testing.T)
 func TestSettingsBackendRejectsInvalidAndFailedWrites(t *testing.T) {
 	writes := 0
 	write := func(string, []byte) error { writes++; return errors.New("container unavailable") }
-	b := New(settings.New(nil, write))
+	b := New(NewStore(nil, write))
 	if err := b.Init(testInstance(t, t.TempDir())); err != nil {
 		t.Fatal(err)
 	}
