@@ -1,11 +1,11 @@
-import { createHistoryApi, hasRepositories } from "./api/historyApi.js";
-import { ICON } from "./config/drawer.js";
-import { mountHistoryDrawer } from "./controllers/historyDrawerController.js";
-import { createHistoryView } from "./presentation/historyView.js";
-import { whenShown } from "./presentation/paneVisibility.js";
-import { createHistorySession } from "./services/historySession.js";
-import { createRepositoryAvailability } from "./services/repositoryAvailability.js";
-import { reachable } from "./services/workspaceTarget.js";
+import { createHistoryApi, hasRepositories } from "./history/api.js";
+import { ICON } from "./history/config.js";
+import { mountHistoryDrawer } from "./history/controller.js";
+import { createHistoryView } from "./history/view.js";
+import { whenShown } from "./history/visibility.js";
+import { createHistorySession } from "./history/service.js";
+import { createRepositoryAvailability } from "./repositories/service.js";
+import { reachable } from "./workspace/path.js";
 
 export default function activate(remote) {
   if (!remote.ui.registerDrawer) return;

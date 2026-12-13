@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DirtyWorkingTreeError } from "../scripts/api/historyApi.js";
-import { createHistorySession } from "../scripts/services/historySession.js";
+import { DirtyWorkingTreeError } from "./api.js";
+import { createHistorySession } from "./service.js";
 
 const ROOT = { id: ".", name: "workspace", path: "/workspace", relativePath: ".", currentRef: "main", currentSha: "c2", dirty: false };
 const NESTED = { id: "packages/app", name: "app", path: "/workspace/packages/app", relativePath: "packages/app", currentRef: "main", currentSha: "n1", dirty: true, dirtyFiles: ["M app.txt"] };

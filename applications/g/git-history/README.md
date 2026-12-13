@@ -70,18 +70,18 @@ for staging, a checkpoint commit, and a checkout.
 
 ### Remote extension layers
 
-- `api/historyApi.js` calls the backend routes and turns a dirty refusal into a
+- `history/api.js` calls the backend routes and turns a dirty refusal into a
   `DirtyWorkingTreeError` that carries the files.
-- `services/repositoryAvailability.js` remembers per project whether a
+- `repositories/service.js` remembers per project whether a
   repository exists, so the drawer's `when` can answer synchronously. It starts
   the check, then calls `remote.ui.refreshVisibility()` once a repository is
   found, and checks again on `chat.run.finished` until one is.
-- `services/historySession.js` holds the drawer's state without touching the
+- `history/service.js` holds the drawer's state without touching the
   DOM: selection, loading, the switch, and the checkpoint form. A slow answer
   for an earlier click never replaces a later one.
-- `presentation/historyView.js` renders that state. Repository text, commit
+- `history/view.js` renders that state. Repository text, commit
   subjects, author names and patches are only ever set as text.
-- `controllers/historyDrawerController.js` connects the two, owns the header
+- `history/controller.js` connects the two, owns the header
   status and the refresh action, and reloads every time the drawer reopens.
 
 Hosts without `remote.ui.refreshVisibility()` cannot reveal the drawer later,
