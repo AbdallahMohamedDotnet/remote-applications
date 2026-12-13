@@ -1,4 +1,4 @@
-package lifecycle
+package tasks
 
 import (
 	"encoding/json"
@@ -15,7 +15,7 @@ type emitter struct {
 func (e *emitter) Emit(p applications.Publication) error { e.publication = p; return e.err }
 func TestDuePublicationContractAndFailure(t *testing.T) {
 	e := &emitter{}
-	tasks := NewTasks(e)
+	tasks := NewPublisher(e)
 	if err := tasks.Due("task", "run"); err != nil {
 		t.Fatal(err)
 	}

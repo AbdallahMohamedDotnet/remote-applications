@@ -1,4 +1,4 @@
-package api
+package tasks
 
 import (
 	"crypto/rand"
@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"futrx.local/catalog/applications/scheduled-tasks/backend/lifecycle"
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -24,7 +23,7 @@ const (
 
 type API struct {
 	taskStore
-	events lifecycle.TaskEvents
+	events TaskEvents
 	turns  applications.AgentTurns
 	now    func() time.Time
 	router *applications.Router
@@ -32,7 +31,7 @@ type API struct {
 	retry map[string]time.Time
 }
 
-func New(events lifecycle.TaskEvents, turns applications.AgentTurns) *API {
+func New(events TaskEvents, turns applications.AgentTurns) *API {
 	a := &API{events: events, turns: turns, now: time.Now, taskStore: taskStore{tasks: map[string]Task{}}, retry: map[string]time.Time{}, router: applications.NewRouter()}
 	a.router.GET("health", "Scheduler health", a.health)
 	a.router.GET("tasks", "List tasks owned by the caller", a.list)

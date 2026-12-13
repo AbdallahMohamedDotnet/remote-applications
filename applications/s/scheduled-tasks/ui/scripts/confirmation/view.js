@@ -1,5 +1,5 @@
-import { ACTION_ICONS } from "./config.js";
-import { actionIcon } from "./taskView.js";
+import { ACTION_ICONS } from "../tasks/config.js";
+import { actionIcon } from "../tasks/view.js";
 
 // Owns temporary confirmation UI; requests and panel polling remain with the caller.
 export function showDeleteConfirmation(trigger, name, { onConfirm, onDismiss, isClosed }) {
