@@ -20,3 +20,7 @@ For a pull request, fetch the base branch and run
 `tools/marketplace check-pr origin/main`. In a fork, use the upstream
 base ref and remember that published version tags are queried on origin.
 Use check with the app id for uncommitted changes.
+
+For live testing, follow [Develop on your own QA server](../qa/README.md).
+Keep the connection file in the remote-applications root. The push tool
+uses .core for validation and sends only the selected app to the server.

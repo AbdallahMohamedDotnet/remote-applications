@@ -26,6 +26,14 @@ validates the package with Remote and runs the application's tests. Omit
 the id to check the entire catalog. Use the [QA guide](qa/README.md) for
 runtime changes. Report the checks you ran and anything left unverified.
 
+## Develop on your own server
+
+Follow the [QA guide](qa/README.md) to configure your server. Run
+`tools/qa-push browser` to check and deploy local edits. Use
+`tools/qa-push --status browser` to inspect the package and
+`tools/qa-push --restore browser` to restore the previous state of the package.
+The first push and restore restart Remote for all users on the test server.
+
 ## Existing violations
 
 ```sh
@@ -61,12 +69,13 @@ push. It reads the report as data and runs only default-branch reporting code.
 
 Each named rule in a guide supplies the quoted guidance for its PR comment.
 Keep its identifier stable and its bullet on one line. Update the check and
-its regression tests together. Run these commands from the repository root.
+its regression tests together. The QA test uses a temporary package store and stubbed SSH. Run these commands from the repository root.
 
 ```sh
 tools/marketplace architecture
 go -C .development/guardrails/backend/architecture test ./...
 go -C .development/guardrails/backend/architecture vet ./...
 node --experimental-vm-modules --no-warnings --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
+bash .development/qa/qa-push-test.sh
 git diff --check
 ```

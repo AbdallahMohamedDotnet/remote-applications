@@ -35,9 +35,10 @@ jobs:
           name: architecture-report
           path: ${{ runner.temp }}/architecture.json
           if-no-files-found: warn
-      - name: Test the guardrails and PR reporter
+      - name: Test the guardrails, PR reporter and QA workflow
         if: always()
         run: |
           go -C .development/guardrails/backend/architecture test ./...
           go -C .development/guardrails/backend/architecture vet ./...
           node --experimental-vm-modules --no-warnings --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
+          bash .development/qa/qa-push-test.sh

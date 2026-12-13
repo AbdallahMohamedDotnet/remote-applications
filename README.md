@@ -32,6 +32,22 @@ git clone https://github.com/futrx-com/remote.futrx .core
 tools/marketplace check <id>
 ```
 
+## Develop on your own QA server
+
+Follow the [QA setup guide](.development/qa/README.md) to configure SSH in
+the ignored `.qa.env` file. Then try your local edits on a dedicated Remote
+server without committing, publishing a release or rebuilding Remote.
+
+```sh
+tools/qa-push --status
+tools/qa-push browser
+tools/qa-push --restore browser
+```
+
+Replace browser with your application id. The first push saves any existing
+release and restarts Remote. Repeat the push after edits. UI and host backend
+changes normally update in place. Restore when finished.
+
 ## After you submit
 
 A reviewer reads your pull request. Once it is merged, it is published as a

@@ -9,6 +9,7 @@ marketplace tooling separate from application releases.
 2. For an update, bump the version in application.json. Published versions
    are immutable. Include any upgrade steps for existing installations.
 3. Run `tools/marketplace check <id>` with a [local core checkout](.development/setup/README.md).
+   For runtime changes, see [testing on your own QA server](.development/qa/README.md).
    Include test results and describe any manual verification in the pull request.
 4. Open a pull request against main. Fix new findings and prune resolved baseline
    entries. Automated checks supplement the marketplace reviewers' assessment
