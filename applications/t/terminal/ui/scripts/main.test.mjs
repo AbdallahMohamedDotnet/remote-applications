@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import activate from "./main.js";
-import { mountTerminal } from "./controllers/terminalDrawerController.js";
-import { workspaceLocation } from "./workspacePath.js";
+import { mountTerminal } from "./terminal/controller.js";
+import { workspaceLocation } from "./workspace/path.js";
 
 const PROJECT_CWD = "/var/lib/remote/projects/example/workspace";
 

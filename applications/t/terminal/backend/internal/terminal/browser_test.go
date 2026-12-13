@@ -83,7 +83,7 @@ func TestTerminalBrowser(t *testing.T) {
 	// Ending the bridge first releases the drawer's last waiting read.
 	defer func() { bridge.Close(); server.Close() }()
 
-	command := exec.Command("node", "--test", filepath.Join(ui, "scripts/browser.test.mjs"))
+	command := exec.Command("node", "--test", filepath.Join(ui, "tests/browser.test.mjs"))
 	command.Env = append(os.Environ(), "FUTRX_TERMINAL_URL="+server.URL)
 	output, err := command.CombinedOutput()
 	if err != nil {

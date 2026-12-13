@@ -41,13 +41,16 @@ backend/
     internal/shell/       bash -l, its environment and starting directory
 ui/
   scripts/main.js                 drawer registration and dependency composition
-  scripts/controllers/           drawer lifecycle, header and connection bindings
-  scripts/terminalView.js         xterm.js, deferred creation, sizing and visibility
-  scripts/terminalFind.js         find controls and search-addon bindings
-  scripts/config/                drawer labels, theme and search options
-  scripts/connection.js           attach, read loop, input batching, reconnect
-  scripts/shellApi.js             backend routes
-  scripts/reconnect.js            retry policy
+  scripts/drawer/config.js        drawer labels and icons
+  scripts/shell/api.js            backend routes
+  scripts/shell/connection.js     attach, read loop, input batching, reconnect
+  scripts/shell/reconnect.js      retry policy
+  scripts/terminal/config.js      theme and search options
+  scripts/terminal/controller.js  drawer lifecycle, header and connection bindings
+  scripts/terminal/find.js        find controls and search-addon bindings
+  scripts/terminal/view.js        xterm.js, deferred creation, sizing and visibility
+  scripts/workspace/path.js       workspace location
+  tests/browser.test.mjs          Chromium test run by the Go harness
   style/                         the drawer's scoped styles
   vendor/                        xterm.js, its stylesheet and add-ons
 ```
