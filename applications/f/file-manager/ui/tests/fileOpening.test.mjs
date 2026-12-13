@@ -10,17 +10,16 @@ const origin = "https://remote.example.com";
 // fileIdeUrl builds. Code Server is a separate application, so its output is
 // pinned here instead of imported.
 test("Code Server file links match the ones Code Server builds", () => {
-  for (const [cwd, expected] of [
-    [
-      "/var/lib/remote/projects/alpha/workspace",
-      "https://code--alpha.remote.example.com/_static/remote-open.html?folder=%2Fworkspace&file=%2Fworkspace%2Fsrc%2Fapp.go",
-    ],
-    [
-      "/var/lib/remote/projects/alpha/workspace/src",
-      "https://code--alpha.remote.example.com/_static/remote-open.html?folder=%2Fworkspace%2Fsrc&file=%2Fworkspace%2Fsrc%2Fapp.go",
-    ],
-  ]) {
-    assert.equal(codeServerFileUrl(cwd, "/workspace/src/app.go", origin), expected);
+  for (const suffix of ["", "/src"]) {
+    const cwd = "/var/lib/remote/projects/alpha/workspace" + suffix;
+    const url = new URL(codeServerFileUrl(cwd, "/workspace/src/app #1.go", origin));
+    assert.equal(url.origin, "https://code--alpha.remote.example.com");
+    assert.equal(url.pathname, "/");
+    assert.equal(url.searchParams.get("folder"), "/workspace" + suffix);
+    assert.equal(url.searchParams.get("file"), "/workspace/src/app #1.go");
+    assert.deepEqual(JSON.parse(url.searchParams.get("payload")), [
+      ["openFile", "vscode-remote://code--alpha.remote.example.com/workspace/src/app%20%231.go"],
+    ]);
   }
   assert.equal(codeServerFileUrl("/tmp", "/workspace/a.go", origin), null);
 });

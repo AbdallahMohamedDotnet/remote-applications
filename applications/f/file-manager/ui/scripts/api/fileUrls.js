@@ -1,17 +1,16 @@
-import { applicationOrigin } from "./applicationUrls.js";
+import { applicationOrigin, workspaceLocation } from "./applicationUrls.js";
 import { CODE_SERVER } from "../config/files.js";
 
 /** Code Server's address for a file, as its own opener builds it. */
 export function codeServerFileUrl(cwd, path, origin = window.location.origin) {
   const url = applicationOrigin(cwd, CODE_SERVER.subdomain, origin);
-  const location = /\/workspace(?:\/(.*))?$/.exec(cwd || "");
-  if (!url || !location) return null;
-  url.pathname = "/_static/remote-open.html";
-  url.searchParams.set(
-    "folder",
-    location[1] ? `/workspace/${location[1]}` : "/workspace",
-  );
+  const folder = workspaceLocation(cwd)?.path;
+  if (!url || !folder || !path.startsWith("/workspace/")) return null;
+  url.searchParams.set("folder", folder);
+  // Keep the file parameter for link handlers and open it directly in VS Code.
   url.searchParams.set("file", path);
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  url.searchParams.set("payload", JSON.stringify([["openFile", `vscode-remote://${url.host}${encoded}`]]));
   return url.toString();
 }
 

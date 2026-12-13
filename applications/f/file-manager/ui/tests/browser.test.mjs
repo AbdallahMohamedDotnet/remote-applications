@@ -28,7 +28,7 @@ function harness({ remoteFiles = true, scratch = false } = {}) {
   window.claimed = [];
   ${scratch ? `document.addEventListener('click', event => {
     const link = event.target.closest('a');
-    if (!link || !/ide-open|remote-open/.test(link.href)) return;
+    if (!link || !link.href.includes("ide-open") && !new URL(link.href).searchParams.has("file")) return;
     window.claimed.push(link.href);
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -289,13 +289,15 @@ test("older Remote prefers Scratch Tab, then Code Server, then downloads", { ski
               await file.click();
               await page.waitForFunction(() => window.claimed.length === 1);
               const link = new URL(await page.evaluate(() => window.claimed[0]));
-              assert.equal(link.pathname, code ? "/_static/remote-open.html" : "/api/chats/c1/ide-open");
+              assert.equal(link.pathname, code ? "/" : "/api/chats/c1/ide-open");
               assert.equal(link.searchParams.get(code ? "file" : "path"), "/workspace/src/app.go");
               assert.equal(context.pages().length, 1);
             } else if (code) {
               const [tab] = await Promise.all([context.waitForEvent("page"), file.click()]);
               await tab.waitForURL("http://code--alpha.remote.test/**");
-              assert.equal(new URL(tab.url()).searchParams.get("file"), "/workspace/src/app.go");
+              assert.deepEqual(JSON.parse(new URL(tab.url()).searchParams.get("payload")), [
+                ["openFile", "vscode-remote://code--alpha.remote.test/workspace/src/app.go"],
+              ]);
               assert.equal(await tab.evaluate(() => window.opener), null);
             } else {
               const [download] = await Promise.all([page.waitForEvent("download"), file.click()]);
