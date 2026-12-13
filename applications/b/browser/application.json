@@ -3,7 +3,7 @@
   "name": "Browser",
   "description": "A headed Google Chrome shared by the project: people use it in a drawer, agents over CDP.",
   "category": "development",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "icon": "globe",
   "scopes": [
     "project",

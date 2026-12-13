@@ -1,10 +1,5 @@
 [
   {
-    "file": "applications/b/browser/infra/preinstall.sh",
-    "rule": "strict-shell",
-    "code": "Bash strict mode"
-  },
-  {
     "file": "applications/c/code-server/backend/api/api.go",
     "rule": "private-package",
     "code": "package api"
