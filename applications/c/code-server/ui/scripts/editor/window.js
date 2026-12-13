@@ -1,15 +1,3 @@
-// The Code Server editor runs on its own origin (code--<slug>.<host>), one per
-// project. Opening it with an unnamed target gives every click a fresh tab,
-// so a handful of clicks on the IDE icon leaves a handful of copies of the
-// same editor.
-//
-// The window therefore carries a stable name: the browser reuses the window it
-// already knows under that name and focuses it instead of opening another
-// one. The "noopener" window feature cannot be used for that, because it makes
-// a browser treat a named target as "_blank" -- exactly the behaviour this
-// removes. The editor runs on a different origin, so its opener reference is
-// dropped by hand right after the window was opened.
-
 // One window per editor origin. The project slug keeps the address stable
 // across reinstalls, so the name survives an application upgrade.
 export function ideWindowName(url) {
@@ -25,6 +13,12 @@ export function createEditorOpener() {
       known.focus();
       return known;
     }
+    // Cross-Origin-Opener-Policy can mark the handle closed even while
+    // the editor is still open. Only the user can distinguish the two.
+    if (known && !window.confirm(
+      "Code Server may still be open in another tab. Open a new tab?",
+    )) return null;
+
     const opened = window.open(url, name);
     if (!opened) return null;
     opened.opener = null;

@@ -72,7 +72,9 @@ The install form exposes **Code Server version**, defaulting to `4.121.0` in
 `application.json`. Enter a release as `major.minor.patch`. Installation downloads
 that version for amd64 or arm64, applies the
 current workspace settings and extensions, and starts a regular systemd
-service listening on `0.0.0.0:8842`. The editor stays running while the
+service listening on `0.0.0.0:8842`. The service sets `HOME=/root` explicitly so
+extensions such as DuckDB can find
+their data directories even without a login shell. The editor stays running while the
 application is enabled; closing browser tabs does not stop it. Stop stops the
 service, keeping the package and settings for a later start. Uninstall also
 purges the Code Server package and
@@ -167,9 +169,11 @@ for later edits. No separate installer archive needs rebuilding.
 
 Editor URL parsing and validation live in `ui/scripts/editor/urls.js`;
 `ui/scripts/main.js` wires the settings action and editor registration.
-`ui/scripts/editor/window.js` opens the editor under a stable window name, so the
-IDE icon focuses the editor that is already open instead of opening another
-copy of it in a new tab.
+`ui/scripts/editor/window.js` names the editor tab for the project and
+focuses it on repeat clicks when the browser retains the window handle.
+Remote's same-origin opener policy can disconnect that handle even while
+the tab is open. In that case the IDE icon asks before opening another tab.
+Cancel to keep the existing tab or confirm to launch a new one.
 
 The [settings controller](ui/scripts/settings/controller.js) owns one popup
 and ignores replies after close. The view handles DOM events, the API module

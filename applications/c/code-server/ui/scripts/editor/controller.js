@@ -40,9 +40,6 @@ export function registerEditor(remote) {
         isInstalled(context.projectId),
         remote.application.web?.subdomain,
       );
-      // The editor is opened under a stable window name, so clicking the icon
-      // again focuses the editor that is already open instead of stacking
-      // another copy of it in a new tab.
       if (url) openIdeWindow(url);
     },
   });

@@ -27,7 +27,7 @@
   "service": {
     "name": "code-server",
     "description": "Code Server workspace editor",
-    "command": ["/usr/bin/code-server", "/workspace"],
+    "command": ["/usr/bin/env", "HOME=/root", "/usr/bin/code-server", "/workspace"],
     "restart": "on-failure",
     "restartSec": 2
   },

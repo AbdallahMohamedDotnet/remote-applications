@@ -72,16 +72,31 @@ test("a second click focuses the editor that is already open", () => {
   });
 });
 
-test("a closed editor window is opened again", () => {
+test("a disconnected handle requires confirmation before opening another tab", () => {
   const url = "https://code--closed.remote.example.test/?folder=%2Fworkspace";
   const fake = fakeWindow();
   const openIdeWindow = createEditorOpener();
   withWindow(fake, (calls) => {
     openIdeWindow(url);
     fake.closed = true;
-    openIdeWindow(url);
+    const answers = [false, true];
+    globalThis.window.confirm = () => answers.shift();
+    assert.equal(openIdeWindow(url), null);
+    assert.equal(calls.length, 1);
+    assert.equal(openIdeWindow(url), fake);
+    assert.equal(answers.length, 0);
     assert.equal(calls.length, 2);
     assert.equal(fake.focused, 0);
+  });
+});
+
+test("a blocked popup does not count as an open editor", () => {
+  const open = createEditorOpener();
+  const url = "https://code--blocked.remote.example.test/";
+  withWindow(null, (calls) => {
+    assert.equal(open(url), null);
+    assert.equal(open(url), null);
+    assert.equal(calls.length, 2);
   });
 });
 
