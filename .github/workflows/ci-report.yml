@@ -3,6 +3,20 @@
 name: CI report
 
 on:
+  workflow_call:
+    inputs:
+      pr:
+        required: true
+        type: number
+      head:
+        required: true
+        type: string
+      repo:
+        required: true
+        type: string
+      rejected:
+        required: true
+        type: boolean
   workflow_run:
     workflows: [validate]
     # requested: CI started on a new commit, so `ready to merge` comes off.
@@ -38,12 +52,13 @@ jobs:
               context,
               core,
               headSha: run.head_sha,
-              headRepo: run.head_repository.full_name,
+              headRepo: run.head_repository?.full_name,
             });
 
   report:
     name: label and comment on the PR
     if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       github.event.action == 'completed' &&
       github.event.workflow_run.event == 'pull_request' &&
       contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
@@ -65,11 +80,15 @@ jobs:
         with:
           name: architecture-report
           path: ${{ runner.temp }}/architecture
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.event.workflow_run.id || github.run_id }}
           github-token: ${{ github.token }}
       - name: Label and comment on the pull request
         uses: actions/github-script@v9
         env:
+          PR_NUMBER: ${{ inputs.pr }}
+          PR_HEAD: ${{ inputs.head }}
+          PR_REPO: ${{ inputs.repo }}
+          REJECTED: ${{ inputs.rejected }}
           REPORT_DIR: ${{ runner.temp }}/architecture
         with:
           script: |
@@ -80,7 +99,9 @@ jobs:
               context,
               core,
               reportDir: process.env.REPORT_DIR,
-              headSha: run.head_sha,
-              headRepo: run.head_repository.full_name,
-              rejected: run.conclusion === "failure",
+              headSha: run?.head_sha ?? process.env.PR_HEAD,
+              headRepo: run?.head_repository?.full_name ?? process.env.PR_REPO,
+              rejected: run ? run.conclusion === "failure" : process.env.REJECTED === "true",
+              runId: run?.id ?? context.runId,
+              prNumber: run ? undefined : Number(process.env.PR_NUMBER),
             });

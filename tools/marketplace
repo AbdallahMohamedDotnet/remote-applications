@@ -4,6 +4,7 @@
 #   tools/marketplace architecture [id] [--all] [--prune] [--coverage]
 #   tools/marketplace check <id>...          validate applications
 #   tools/marketplace check-pr <base-ref>    validate what a pull request changes
+#   tools/marketplace ci-pr <number|--all>  queue GitHub validation for open PRs targeting main
 #   tools/marketplace plan [<id>]            print applications whose current version is unpublished
 #   tools/marketplace package <id> <dir>     build <id>-<version>.zip and its index entry
 #   tools/marketplace publish <dir>          sign the index and create the releases
@@ -21,7 +22,15 @@ MAX_ZIP=$((64 * 1024 * 1024))
 die() { echo "error: $*" >&2; exit 1; }
 app_dir() { echo "applications/${1:0:1}/$1"; }
 version() { jq -er .version "$(app_dir "$1")/application.json"; }
-published() { git ls-remote --exit-code --tags origin "refs/tags/$1@$(version "$1")" >/dev/null; }
+published() {
+	local status=0
+	git ls-remote --exit-code --tags origin "refs/tags/$1@$(version "$1")" >/dev/null || status=$?
+	case $status in
+		0) return 0 ;;
+		2) return 1 ;;
+		*) reject_pr "Could not check the published versions for $1. Retry validation." ;;
+	esac
+}
 all_ids() { find applications -mindepth 2 -maxdepth 2 -type d -printf '%f\n' | sort; }
 
 # Application ids touched by the given paths.
@@ -157,17 +166,45 @@ cmd_check() {
 	for id in "$@"; do check_one "$id"; done
 }
 
+# Queue workflows on the upstream default branch even from a fork checkout.
+cmd_ci_pr() {
+	local repo=futrx-com/remote-applications pr numbers failed=0
+	[[ $# == 1 && ( $1 == --all || $1 =~ ^[1-9][0-9]*$ ) ]] || die "usage: tools/marketplace ci-pr <number|--all>"
+	if [[ $1 == --all ]]; then
+		numbers=$(gh api --paginate "repos/$repo/pulls?state=open&base=main&per_page=100" --jq '.[].number')
+		[[ -n $numbers ]] || { echo "No open pull requests targeting main."; return; }
+	else
+		numbers=$(gh api "repos/$repo/pulls/$1" --jq 'select(.state == "open" and .base.ref == "main") | .number')
+		[[ $numbers == "$1" ]] || die "PR #$1 must be open and target main"
+	fi
+	while read -r pr; do
+		[[ $pr =~ ^[1-9][0-9]*$ ]] || die "invalid PR number"
+		echo "Requesting validation for #$pr"
+		gh workflow run validate.yml --repo "$repo" --ref main -F "pr=$pr" || failed=1
+	done <<<"$numbers"
+	return "$failed"
+}
+
+# A release-policy failure is a rejection, not an architecture violation.
+reject_pr() {
+	if [[ -n ${ARCHITECTURE_REPORT:-} ]]; then
+		jq --arg reason "$1" '.rejection = $reason' "$ARCHITECTURE_REPORT" >"$ARCHITECTURE_REPORT.tmp"
+		mv "$ARCHITECTURE_REPORT.tmp" "$ARCHITECTURE_REPORT"
+	fi
+	die "$1"
+}
+
 cmd_check_pr() {
 	local base=$1 ids ancestor
 	ancestor=$(git merge-base "$base" HEAD)
 	# Scan every application, including on guardrail-only PRs and removals.
 	ARCHITECTURE_BASE="$ancestor" architecture
-	ids=$(git diff --name-only "$base"...HEAD | ids_in)
+	ids=$(git diff --no-renames --name-only "$base"...HEAD | ids_in)
 	[ -n "$ids" ] || { echo "No application changed."; return; }
-	(($(wc -l <<<"$ids") == 1)) || die "a pull request may change only one application (changed: $(echo $ids))"
+	(($(wc -l <<<"$ids") == 1)) || reject_pr "A pull request may change only one application. Split these changes into separate PRs for $(paste -sd ' ' <<<"$ids")."
 	[ -d "$(app_dir "$ids")" ] || { echo "$ids is being removed; nothing to validate."; return; }
-	if [ -n "$(git diff --name-only "$base"...HEAD -- "$(app_dir "$ids")")" ] && published "$ids"; then
-		die "$ids@$(version "$ids") is already published; bump version in application.json"
+	if published "$ids"; then
+		reject_pr "$ids@$(version "$ids") is already published. Bump version in application.json."
 	fi
 	COVERAGE_BASE="$ancestor" check_one "$ids"
 }
@@ -267,8 +304,9 @@ architecture)
 	fi ;;
 check) shift; cmd_check "$@" ;;
 check-pr) shift; cmd_check_pr "$@" ;;
+ci-pr) shift; cmd_ci_pr "$@" ;;
 plan) shift; cmd_plan "$@" ;;
 package) shift; cmd_package "$@" ;;
 publish) shift; cmd_publish "$@" ;;
-*) sed -n '2,11p' "$0"; exit 2 ;;
+*) sed -n '2,12p' "$0"; exit 2 ;;
 esac

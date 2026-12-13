@@ -820,3 +820,42 @@ test("mirrored Go tests access private code only in the disposable build", (t) =
     ),
   );
 });
+
+test("check-pr explains publication and multi-app rejections separately from architecture", (t) => {
+  const { app, run, git, cwd } = fixture(t);
+  git("init", "-q");
+  const commit = () => {
+    git("add", "applications");
+    git(
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "test",
+    );
+  };
+  commit();
+  app("README.md", "Updated");
+  commit();
+  const rejection = () => {
+    assert.deepEqual(run("check-pr HEAD^", 1), []);
+    return JSON.parse(readFileSync(join(cwd, "report.json"))).rejection;
+  };
+  assert.match(rejection(), /Could not check the published versions/);
+  git("remote", "add", "origin", ".");
+  git("tag", "demo@1");
+  assert.match(rejection(), /demo@1 is already published/);
+  git("mv", "applications/d/demo", "applications/d/different");
+  writeFileSync(
+    join(cwd, "applications/d/different/application.json"),
+    JSON.stringify({
+      id: "different",
+      version: "1",
+      ui: { entry: "scripts/main.js" },
+    }),
+  );
+  commit();
+  assert.match(rejection(), /one application.*demo different/);
+});

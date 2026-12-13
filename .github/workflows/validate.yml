@@ -1,27 +1,83 @@
 name: validate
+run-name: Validate PR ${{ github.event.pull_request.number || inputs.pr }} against main
 
 on:
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Open pull request number targeting main
+        type: number
+        required: true
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: validate-pr-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  validate:
+  # A dispatch is attached to main, not to the PR. Resolve its identity on
+  # a separate runner before checking out any contributor-controlled files.
+  target:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      head: ${{ steps.target.outputs.head }}
+      repo: ${{ steps.target.outputs.repo }}
+    steps:
+      - name: Require the workflow on main
+        if: github.ref != 'refs/heads/main'
+        run: exit 1
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - id: target
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { prepareDispatch } = require("./.github/scripts/ci-report.cjs");
+            await prepareDispatch({ github, context, core });
+
+  validate:
+    needs: target
+    if: >-
+      !cancelled() && (github.event_name == 'pull_request' ||
+      needs.target.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', inputs.pr) || '' }}
           fetch-depth: 0
+          persist-credentials: false
+      - name: Test the selected head merged into the dispatch commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          HEAD_SHA: ${{ needs.target.outputs.head }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA" || { echo "PR changed. Run again."; exit 1; }
+          git switch --detach "$GITHUB_SHA"
+          git -c user.name=CI -c user.email=ci@localhost merge --no-ff --no-edit "$HEAD_SHA"
       - uses: actions/checkout@v4
         with:
           repository: futrx-com/remote.futrx
           ref: main
           path: .core
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version-file: .core/backend/go.mod
-          cache-dependency-path: .core/**/go.sum
+          cache: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,15 +87,18 @@ jobs:
           node_modules/.bin/playwright install --with-deps chromium
       - name: Validate the pull request
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           FUTRX_BROWSER_TEST: "1"
           ARCHITECTURE_REPORT: ${{ runner.temp }}/architecture.json
-        run: tools/marketplace check-pr "origin/$GITHUB_BASE_REF"
+        run: tools/marketplace check-pr "$BASE_SHA"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: architecture-report
           path: ${{ runner.temp }}/architecture.json
           if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
       - name: Test the guardrails, PR reporter and QA workflow
         if: always()
         run: |
@@ -47,3 +106,22 @@ jobs:
           go -C .development/guardrails/backend/architecture vet ./...
           node --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
           bash .development/qa/qa-push-test.sh
+
+  # Native PR runs report via workflow_run, including forks. For manual
+  # runs only the trusted target job supplies the PR identity.
+  report:
+    needs: [target, validate]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && needs.target.result == 'success'
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: ./.github/workflows/ci-report.yml
+    with:
+      pr: ${{ inputs.pr }}
+      head: ${{ needs.target.outputs.head }}
+      repo: ${{ needs.target.outputs.repo }}
+      rejected: ${{ needs.validate.result != 'success' }}

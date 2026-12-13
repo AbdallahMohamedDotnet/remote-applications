@@ -65,20 +65,51 @@ applications. CI also rejects additions to the baseline.
 
 ## Pull requests
 
-Validation runs `tools/marketplace check-pr "origin/main"` on committed changes.
-It scans the full catalog for architectural violations, even on tooling changes,
-then applies the one-application and published-version checks and tests the
-changed package. Release builds run the same package and architecture checks.
+The [validate workflow](../.github/workflows/validate.yml) runs for PRs targeting
+`main`, including forks. Opening, updating, reopening, editing or marking a PR
+ready for review starts validation. A new PR update supersedes the older run for
+that PR.
 
-After the reporting workflow lands on main, it uses the validation result
-and JSON report to comment on changed lines and summarize findings outside
-the diff. It resolves fixed threads and reopens unresolved ones on the next
-push. It reads the report as data and runs only default-branch reporting code.
+The workflow checks the merged result against the base commit. To reproduce
+the validation locally in a full checkout, use `tools/marketplace check-pr origin/main`
+with committed changes and a [disposable Remote checkout](setup/README.md).
+It scans the entire catalog, including on tooling changes. It rejects changes
+to multiple apps and reused release versions. For a changed app it runs the
+loader, Go checks, UI tests and coverage. CI enables Chromium and also runs
+the guardrail, reporter and QA workflow tests.
+
+The [reporter](../.github/workflows/ci-report.yml) runs on a separate runner
+using code from `main`. Validation has read-only access. The reporter checks
+the PR is still open against `main` at the validated commit before posting.
+It keeps up to 25 active inline comments, updates one summary for remaining
+findings and links to the full report. Fixed threads resolve automatically
+and reopen if the problem returns. Missing reports preserve existing findings.
 
 - **architecture violation** means the report contains findings.
-- **rejected** means validation failed.
-- **ready to merge** means validation passed with a clean report. Review
-  approval and merge conflicts are separate.
+- **rejected** means validation failed or the report is missing. For a policy
+  rejection, the summary explains which submission rule failed.
+- **ready to merge** means validation passed with a clean report. This label
+  comes off when validation starts. Approval and merge conflicts are separate.
+
+### Recheck existing PRs with GitHub CLI
+
+After both workflows land on `main`, maintainers with permission to run Actions
+can queue one open PR or all open PRs targeting `main` from an authenticated
+GitHub CLI session. Use one of these commands from the marketplace root.
+
+```sh
+tools/marketplace ci-pr 10
+tools/marketplace ci-pr --all
+```
+
+The single-PR command dispatches
+`gh workflow run validate.yml --repo futrx-com/remote-applications --ref main -F pr=10`.
+The runner merges the selected head into the dispatch commit locally and
+runs the same validation and feedback as an automatic PR run. No branch is
+updated. A successful command means GitHub accepted the request. Follow the
+[validation runs](https://github.com/futrx-com/remote-applications/actions/workflows/validate.yml)
+for results. Manual runs belong to `main` in Actions and do not replace a
+required PR check. The next PR update triggers the native check.
 
 ## Maintaining the checks
 

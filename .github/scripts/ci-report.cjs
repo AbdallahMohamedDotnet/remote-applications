@@ -5,12 +5,11 @@
 //   - `ready to merge` label once every CI job passed and the architecture
 //     report lists no problems. clearReadyLabel takes it off when a new run
 //     starts, so it never stays on a commit that has not been checked.
-//   - one review comment per problem, on its line: what is wrong, why, how to
+//   - bounded inline reviews on changed lines: what is wrong, why, how to
 //     fix it, and the guardrails guideline it breaks. Later runs comment
 //     only on new problems, and mark the comments of fixed problems as fixed
 //     and resolve their threads.
-//   - only for problems no line comment can hold (outside the diff, or with no
-//     file), one comment listing them, deleted once there are none.
+//   - one summary for remaining problems or other validation failures.
 // Labels come off by themselves once the checks pass.
 //
 // Adapted from remote.futrx. ci-report.yml handles all pull requests.
@@ -26,6 +25,9 @@ const MARKER = "<!-- architecture-check -->";
 // Starts every line comment, followed by the problem's key and " -->", or
 // " done -->" once the problem is fixed or the comment was replaced.
 const LINE_MARKER = "<!-- architecture-problem:";
+// A bundled UI can produce thousands of findings. Keep a single review and
+// leave room for the rest of the discussion, including on repeated runs.
+const MAX_INLINE = 25;
 const MAX_ROWS = 50;
 // Put after @ and # in report text so they cannot mention or autolink.
 const ZERO_WIDTH_SPACE = String.fromCodePoint(0x200b);
@@ -57,19 +59,28 @@ async function reportCiResult({
   headSha,
   headRepo,
   rejected,
+  runId,
+  prNumber,
 }) {
   const { owner, repo } = context.repo;
-  const number = await findPullRequest(github, owner, repo, headSha, headRepo);
+  const number = await findPullRequest(
+    github,
+    context,
+    headSha,
+    headRepo,
+    prNumber,
+  );
   if (!number) {
     core.info(`No open pull request has head ${headSha}. Nothing to report.`);
     return;
   }
 
   // Missing reports must never resolve earlier feedback.
-  const problems = readReport(reportDir);
+  const report = readReport(reportDir);
+  const problems = report?.problems;
   const complete = problems !== undefined;
   await syncLabels(github, core, owner, repo, number, {
-    rejected,
+    rejected: rejected || !complete || problems.length > 0,
     architecture: complete ? problems.length > 0 : undefined,
     ready: !rejected && complete && problems.length === 0,
   });
@@ -94,6 +105,11 @@ async function reportCiResult({
       number,
       headSha,
       problems: unplaced,
+      runId,
+      rejection:
+        rejected && !problems.length && runId
+          ? report.rejection || "One or more validation steps failed."
+          : undefined,
     });
   }
 }
@@ -174,6 +190,7 @@ async function syncLineComments(
     if (live.has(key)) continue;
     const line = problem.line ?? 1;
     if (
+      live.size + comments.length >= MAX_INLINE ||
       typeof problem.file !== "string" ||
       !diff.get(problem.file)?.has(line)
     ) {
@@ -308,19 +325,27 @@ async function syncThreads(
   const keepOpen = new Map(open.map((comment) => [comment.node_id, comment]));
   const keepResolved = new Set(resolved.map((comment) => comment.node_id));
   try {
-    const { repository } = await github.graphql(
-      `query($owner: String!, $repo: String!, $number: Int!) {
+    const threads = [];
+    let after;
+    do {
+      const { repository } = await github.graphql(
+        `query($owner: String!, $repo: String!, $number: Int!, $after: String) {
         repository(owner: $owner, name: $repo) {
           pullRequest(number: $number) {
-            reviewThreads(first: 100) {
+            reviewThreads(first: 100, after: $after) {
+              pageInfo { hasNextPage endCursor }
               nodes { id isResolved comments(first: 1) { nodes { id } } }
             }
           }
         }
       }`,
-      { owner, repo, number },
-    );
-    for (const thread of repository.pullRequest.reviewThreads.nodes) {
+        { owner, repo, number, after },
+      );
+      const page = repository.pullRequest.reviewThreads;
+      threads.push(...page.nodes);
+      after = page.pageInfo?.hasNextPage && page.pageInfo.endCursor;
+    } while (after);
+    for (const thread of threads) {
       const first = thread.comments.nodes[0]?.id;
       if (thread.isResolved && keepOpen.has(first)) {
         await github.graphql(
@@ -354,7 +379,7 @@ function readReport(reportDir) {
   const report = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!Array.isArray(report?.problems))
     throw Error("Invalid architecture report");
-  return report.problems;
+  return report;
 }
 
 /**
@@ -417,10 +442,10 @@ async function ensureLabel(github, owner, repo, label) {
 async function postUnplacedComment(
   github,
   core,
-  { owner, repo, number, headSha, problems },
+  { owner, repo, number, headSha, problems, rejection, runId },
 ) {
   const existing = await findComment(github, owner, repo, number);
-  if (problems.length === 0) {
+  if (!rejection && problems.length === 0) {
     if (existing) {
       await github.rest.issues.deleteComment({
         owner,
@@ -433,7 +458,14 @@ async function postUnplacedComment(
   }
 
   const shortSha = String(headSha).slice(0, 7);
-  const body = render(problems, { owner, repo, headSha, shortSha });
+  const body = rejection
+    ? [
+        MARKER,
+        "## Validation failed",
+        text(rejection),
+        `[View the failed checks for ${shortSha}](https://github.com/${owner}/${repo}/actions/runs/${runId})`,
+      ].join("\n\n")
+    : render(problems, { owner, repo, headSha, shortSha, runId });
   if (existing) {
     await github.rest.issues.updateComment({
       owner,
@@ -453,19 +485,59 @@ async function postUnplacedComment(
   }
 }
 
-/** The open pull request whose head is this commit of this repository. */
-async function findPullRequest(github, owner, repo, headSha, headRepo) {
+// A dispatch runs on main. Its target must come from GitHub, never a PR artifact.
+async function prepareDispatch({ github, context, core }) {
+  const number = Number(context.payload.inputs.pr);
+  if (!Number.isSafeInteger(number) || number < 1)
+    throw Error("Expected a positive pull request number");
+  const { data: pull } = await github.rest.pulls.get({
+    ...context.repo,
+    pull_number: number,
+  });
+  if (pull.state !== "open" || pull.base.ref !== "main" || !pull.head.repo)
+    throw Error("Expected an open pull request targeting main");
+  const headSha = pull.head.sha;
+  const headRepo = pull.head.repo.full_name;
+  core.setOutput("head", headSha);
+  core.setOutput("repo", headRepo);
+  await clearReadyLabel({
+    github,
+    context,
+    core,
+    headSha,
+    headRepo,
+    prNumber: number,
+  });
+}
+
+// Fork runs may have no linked PR in workflow_run. Never guess when a
+// commit is shared by several branches, or update a closed or retargeted PR.
+async function findPullRequest(github, context, headSha, headRepo, prNumber) {
+  if (!headSha || !headRepo) return;
+  const run = context.payload?.workflow_run;
+  const matches = (pull) =>
+    pull.state === "open" &&
+    pull.base.ref === "main" &&
+    pull.head.sha === headSha &&
+    pull.head.repo?.full_name === headRepo &&
+    (!run?.head_branch || pull.head.ref === run.head_branch);
+  const linked = run?.pull_requests ?? [];
+  const number = prNumber || (linked.length === 1 && linked[0].number);
+  if (number) {
+    const { data: pull } = await github.rest.pulls.get({
+      ...context.repo,
+      pull_number: number,
+    });
+    return matches(pull) ? pull.number : undefined;
+  }
   const pulls = await github.paginate(github.rest.pulls.list, {
-    owner,
-    repo,
+    ...context.repo,
     state: "open",
+    base: "main",
     per_page: 100,
   });
-  const match = pulls.find(
-    (pull) =>
-      pull.head.sha === headSha && pull.head.repo?.full_name === headRepo,
-  );
-  return match?.number;
+  const targets = pulls.filter(matches);
+  if (targets.length === 1) return targets[0].number;
 }
 
 async function findComment(github, owner, repo, number) {
@@ -481,30 +553,35 @@ async function findComment(github, owner, repo, number) {
   );
 }
 
-function render(problems, { owner, repo, headSha, shortSha }) {
+function render(problems, { owner, repo, headSha, shortSha, runId }) {
   const blob = `https://github.com/${owner}/${repo}/blob/${headSha}`;
   const count =
     problems.length === 1 ? "1 problem" : `${problems.length} problems`;
-  const sections = problems
-    .slice(0, MAX_ROWS)
-    .map((problem, index) => section(problem, index + 1, blob));
-  const more =
-    problems.length > MAX_ROWS
-      ? [
-          `…and ${problems.length - MAX_ROWS} more. The job log lists them all.`,
-          "",
-        ]
-      : [];
+  const sections = [];
+  let length = 0;
+  for (const problem of problems.slice(0, MAX_ROWS)) {
+    const row = section(problem, sections.length + 1, blob);
+    if (length + row.length > 58000) break;
+    sections.push(row);
+    length += row.length;
+  }
+  const more = problems.length - sections.length;
   return [
     MARKER,
-    `## ❌ Architecture: ${count} outside the diff`,
+    `## ❌ Architecture · ${count} without inline comments`,
     "",
-    "Problems on lines this pull request changes each get a comment on their line. " +
-      `These ${problems.length === 1 ? "is" : "are"} on lines it does not show, so ${problems.length === 1 ? "it is" : "they are"} listed here. ` +
-      "This comment goes away once nothing is left outside the diff.",
+    "Findings outside the diff or beyond the inline review limit appear here.",
     "",
     ...sections,
-    ...more,
+    ...(more
+      ? [`…and ${more} more. See the full report in the run artifacts.`, ""]
+      : []),
+    ...(runId
+      ? [
+          `[View the validation run](https://github.com/${owner}/${repo}/actions/runs/${runId})`,
+          "",
+        ]
+      : []),
     "---",
     `<sub>[Application guardrails](${blob}/.development/README.md) · ` +
       `Checked ${shortSha}, updated on every push.</sub>`,
@@ -601,9 +678,22 @@ function text(value) {
  * Takes `ready to merge` off when CI starts on a new commit; reportCiResult
  * puts it back if that commit passes.
  */
-async function clearReadyLabel({ github, context, core, headSha, headRepo }) {
+async function clearReadyLabel({
+  github,
+  context,
+  core,
+  headSha,
+  headRepo,
+  prNumber,
+}) {
   const { owner, repo } = context.repo;
-  const number = await findPullRequest(github, owner, repo, headSha, headRepo);
+  const number = await findPullRequest(
+    github,
+    context,
+    headSha,
+    headRepo,
+    prNumber,
+  );
   if (!number) return;
   try {
     await github.rest.issues.removeLabel({
@@ -619,4 +709,4 @@ async function clearReadyLabel({ github, context, core, headSha, headRepo }) {
   }
 }
 
-module.exports = { reportCiResult, clearReadyLabel };
+module.exports = { reportCiResult, clearReadyLabel, prepareDispatch };
