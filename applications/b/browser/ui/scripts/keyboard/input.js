@@ -33,9 +33,7 @@ export class KeyboardInput {
     for (const [name, value] of Object.entries({ autocapitalize: "off", autocomplete: "off", autocorrect: "off", spellcheck: "false" })) {
       field.setAttribute(name, value);
     }
-    // 16 px keeps iOS from zooming the page when the field takes focus.
-    field.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;" +
-      "resize:none;font-size:16px;pointer-events:none;caret-color:transparent;";
+    field.className = "remote-browser-input";
     field.addEventListener("input", () => this.#input());
     field.addEventListener("keydown", (event) => this.#keydown(event));
     field.addEventListener("paste", (event) => {

@@ -25,16 +25,10 @@ const PANEL = `<section class="remote-browser-settings">
 </section>`;
 
 export class InstructionsPanel {
-  #url;
-  #WebSocket;
+  #api;
 
-  /**
-   * @param {() => Promise<string>} url A fresh socket URL for the service's /instructions.
-   * @param {typeof WebSocket} [WebSocketClass]
-   */
-  constructor(url, WebSocketClass = globalThis.WebSocket) {
-    this.#url = url;
-    this.#WebSocket = WebSocketClass;
+  constructor(api) {
+    this.#api = api;
   }
 
   /** Draws the panel into the slot's host; returns its cleanup. */
@@ -54,7 +48,7 @@ export class InstructionsPanel {
     const request = async (message, describe) => {
       busy(true);
       try {
-        const state = await this.exchange(message);
+        const state = await this.#api.exchange(message);
         if (disposed) return;
         if (state.error) {
           show(state.error);
@@ -83,27 +77,5 @@ export class InstructionsPanel {
       show("Save to go back to Browser's default rules.");
     };
     return () => { disposed = true; };
-  }
-
-  /**
-   * One exchange with the service: its current state, or, given a message,
-   * the state after it saved the message.
-   */
-  async exchange(message) {
-    const socket = new this.#WebSocket(await this.#url());
-    return new Promise((resolve, reject) => {
-      let sent = false;
-      socket.onmessage = ({ data }) => {
-        const state = JSON.parse(data);
-        if (message && !sent && !state.error) {
-          sent = true;
-          socket.send(JSON.stringify(message));
-          return;
-        }
-        socket.close();
-        resolve(state);
-      };
-      socket.onclose = () => reject(new Error("Could not reach Browser in this project."));
-    });
   }
 }
