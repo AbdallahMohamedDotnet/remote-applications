@@ -72,15 +72,7 @@ function checkApplication(dir, name, go, add) {
   if (typeof app?.version !== "string" || !app.version.trim())
     add(manifest, "manifest", "version");
   if (app?.id !== name) add(manifest, "location", "id");
-  const ui = dir + "/ui/";
-  const entry = app?.ui?.entry;
-  if (
-    app?.ui &&
-    (typeof entry !== "string" ||
-      !/^scripts\/.+\.m?js$/.test(entry) ||
-      !files.has(ui + entry))
-  )
-    add(manifest, "ui-entry", String(entry));
+  checkUI(dir, name, app?.ui, files, add);
   const commands = new Set();
   let host = false,
     container = false;
@@ -98,11 +90,6 @@ function checkApplication(dir, name, go, add) {
     }
     if (rel.startsWith("infra/") && file.endsWith(".sh"))
       checkScript(file, read(file), add);
-    if (
-      /^ui\/.*\.m?js$/.test(rel) &&
-      !/\/(tests|vendor)\/|\.test\.m?js$/.test(rel)
-    )
-      checkUI(file, read(file), files, ui, add);
   }
   if ((host || app?.backend) && !files.has(dir + "/backend/main.go"))
     add(manifest, "entry", "missing backend/main.go");

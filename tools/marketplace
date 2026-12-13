@@ -114,7 +114,13 @@ architecture() {
 			die "sparse checkout omits files under $scope. Check out the whole app and specify its id, or run git sparse-checkout disable for the full catalog."
 		fi
 	fi
-	node --experimental-vm-modules --no-warnings .development/guardrails/check.mjs "$@"
+	# Keep parser dependencies in the checker, outside every application.
+	local rules=.development/guardrails
+	if ! cmp -s "$rules/package-lock.json" "$rules/node_modules/.guardrails-lock"; then
+		npm ci --prefix "$rules" --ignore-scripts --no-audit --no-fund >&2
+		cp "$rules/package-lock.json" "$rules/node_modules/.guardrails-lock"
+	fi
+	node "$rules/check.mjs" "$@"
 }
 
 cmd_check() {

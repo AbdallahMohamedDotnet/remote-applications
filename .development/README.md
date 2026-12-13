@@ -27,7 +27,7 @@ tools/marketplace architecture browser
 tools/marketplace check browser
 ```
 
-The first command uses Go and Node, plus tar and gzip for apps with an installer
+The first command uses Go, Node and npm, plus tar and gzip for apps with an installer
 archive. The second runs the architecture check, validates the package with
 Remote and runs the application's tests. Omit
 the id in a full checkout to check the entire catalog. Use the
@@ -83,7 +83,7 @@ its regression tests together. The QA test uses a temporary package store and st
 tools/marketplace architecture
 go -C .development/guardrails/backend/architecture test ./...
 go -C .development/guardrails/backend/architecture vet ./...
-node --experimental-vm-modules --no-warnings --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
+node --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
 bash .development/qa/qa-push-test.sh
 git diff --check
 ```

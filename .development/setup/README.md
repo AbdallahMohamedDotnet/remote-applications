@@ -1,9 +1,12 @@
 # Local setup
 
-Use Linux with a recent Git, Bash, jq, GNU core utilities, tar, gzip, Node.js 22 and Go.
+Use Linux with a recent Git, Bash, jq, GNU core utilities, tar, gzip, Node.js 22, npm and Go.
 The architecture checker needs Go 1.22 or later. For application checks
-use the Go version requested by Remote's backend/go.mod. No npm install is
-required for the guardrails.
+use the Go version requested by Remote's backend/go.mod.
+On the first architecture check and after the lockfile changes, the marketplace
+runs `npm ci --ignore-scripts` in `.development/guardrails/` for the JavaScript
+and CSS parsers. Allow registry access or prime the npm cache first. Applications
+load directly as browser modules and need no package installation or bundler.
 
 ## Work on one application
 

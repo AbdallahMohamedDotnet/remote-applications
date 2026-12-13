@@ -40,5 +40,5 @@ jobs:
         run: |
           go -C .development/guardrails/backend/architecture test ./...
           go -C .development/guardrails/backend/architecture vet ./...
-          node --experimental-vm-modules --no-warnings --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
+          node --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
           bash .development/qa/qa-push-test.sh

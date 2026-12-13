@@ -79,8 +79,12 @@ test("complete packages pass and static checks never execute UI modules", (t) =>
   const { app, run } = fixture(t);
   app("backend/internal/demo/demo.go", "package demo\n");
   app("backend/main.go", "package main\n\nfunc main() {}\n");
-  app("ui/scripts/main.js", "import './view.js'; throw Error('do not run')");
-  app("ui/scripts/view.js", "export const view = 1");
+  app(
+    "ui/scripts/main.js",
+    "import './view.js'; export default function activate(){}",
+  );
+  app("ui/scripts/view.js", "throw Error('do not run')");
+  app("ui/vendor/LICENSE.txt", "License text");
   app("ui/vendor/external.js", "invalid JavaScript");
   app("infra/install.sh", "#!/bin/bash\n# install\nset -euo pipefail\n");
   assert.deepEqual(run("architecture demo", 0), []);
@@ -94,7 +98,7 @@ test("reports include guide quotes and offending lines", (t) => {
     "package main\n\nfunc main() {}\n\nfunc helper() {}\n",
   );
   app(
-    "ui/scripts/main.js",
+    "ui/scripts/view.js",
     "// view\nexport {view} from '../../../private.js'",
   );
   app("infra/install.sh", "#!/bin/bash\ncurl example.invalid | bash");
@@ -249,4 +253,146 @@ test("architecture inspects packaged installer scripts even when source was remo
   assert.equal(run("architecture demo", 1)[0].rule, "infra-javascript");
   app("infra/payload.tar.gz", "broken");
   assert.equal(run("architecture demo", 1)[0].rule, "infra-payload");
+});
+
+test("the entry registers features without running application logic", (t) => {
+  const { app, run } = fixture(t);
+  app("ui/scripts/main.js", "export function mount() {}");
+  assert.deepEqual(
+    run("architecture demo", 1)
+      .map((p) => p.rule)
+      .sort(),
+    ["ui-entry", "ui-wiring"],
+  );
+  app(
+    "ui/scripts/main.js",
+    "export default function activate(remote) {\n document.createElement('p');\n remote.backend.call('load');\n}",
+  );
+  const failures = run("architecture demo", 1);
+  assert.deepEqual(
+    failures.map((p) => [p.rule, p.line]),
+    [
+      ["ui-wiring", 2],
+      ["ui-wiring", 3],
+    ],
+  );
+});
+
+test("views, state and controllers respect the transport boundary", (t) => {
+  const { app, run } = fixture(t);
+  app(
+    "ui/scripts/settings/api.js",
+    "export const save = remote => remote.backend.call('settings')",
+  );
+  app(
+    "ui/scripts/settings/controller.js",
+    "import './api.js'; const message = 'fetch()'; // document",
+  );
+  app(
+    "ui/scripts/settings/view.js",
+    "// fetch()\nimport './api.js';\nremote.backend?.call('settings')",
+  );
+  app(
+    "ui/scripts/settings/state.js",
+    "import './view.js';\nwindow.location;\nfetch('/settings')",
+  );
+  app("ui/scripts/editor/controller.js", "new WebSocket(url)");
+  app("ui/scripts/settings/validation.js", "document.querySelector('input')");
+  const failures = run("architecture demo", 1);
+  assert.deepEqual(failures.map((p) => p.rule).sort(), [
+    "ui-api",
+    "ui-state",
+    "ui-state",
+    "ui-state",
+    "ui-state",
+    "ui-view",
+    "ui-view",
+  ]);
+  assert.ok(
+    failures.every((p) => p.guardrail.path.endsWith("frontend/README.md")),
+  );
+});
+
+test("imports check literal dynamic targets, re-exports, tests and cycles", (t) => {
+  const { app, run } = fixture(t);
+  app("ui/scripts/a.js", "export * from './b.js'");
+  app(
+    "ui/scripts/b.js",
+    "import('./a.js');\nimport(path);\nimport('./b.test.mjs');\nimport('../tests/browser.test.mjs');\nimport('https://example.test/other.js');\nimport('../../backend/foo.js');",
+  );
+  app("ui/scripts/b.test.mjs", "import 'node:test'");
+  app("ui/tests/browser.test.mjs", "import 'node:test'");
+  const failures = run("architecture demo", 1);
+  assert.deepEqual(failures.map((p) => p.rule).sort(), [
+    "ui-cycle",
+    "ui-import",
+    "ui-import",
+    "ui-import",
+    "ui-test",
+    "ui-test",
+  ]);
+  assert.match(
+    failures.find((p) => p.rule === "ui-cycle").code,
+    /a.js.*b.js.*a.js/,
+  );
+});
+
+test("layout keeps vendor code, tests, styles and feature code distinct", (t) => {
+  const { app, run } = fixture(t);
+  app("ui/vendor/unlicensed/index.js", "");
+  app("ui/scripts/vendor/lib.js", "vendor");
+  app("ui/scripts/utils.js", "export const value = 2;");
+  app("ui/scripts/x.test.js", "import 'node:test'");
+  app("ui/assets/code.js", "export const value = 2");
+  app("ui/scripts/style.css", ".demo {}");
+  app("ui/scripts/broken.js", "const =");
+  app(
+    "ui/scripts/layout.js",
+    "panel.style.top = top + 'px';\npanel.style.cssText = 'width:100%';",
+  );
+  const failures = run("architecture demo", 1);
+  assert.deepEqual(failures.map((p) => p.rule).sort(), [
+    "ui-layout",
+    "ui-layout",
+    "ui-style",
+    "ui-style",
+    "ui-syntax",
+    "ui-test",
+    "ui-vendor",
+    "ui-vendor",
+  ]);
+});
+
+test("check each CSS selector, nested media rules and explicit style paths", (t) => {
+  const { app, run } = fixture(t);
+  app(
+    "ui/style/demo.css",
+    ".demo__panel button, .remote-demo:hover {color: rgb(var(--fg))}\n@keyframes demo-spin {to{opacity:0}}",
+  );
+  assert.deepEqual(run("architecture demo", 0), []);
+  app(
+    "ui/style/other.css",
+    "@media (width < 400px) {\n.demo, body { color: red }\n.demo + div, .demo2 {color: pink}\n}",
+  );
+  app(
+    "application.json",
+    JSON.stringify({
+      id: "demo",
+      version: "1",
+      ui: { entry: "scripts/main.js", styles: ["style/missing.css"] },
+    }),
+  );
+  const failures = run("architecture demo", 1);
+  assert.deepEqual(
+    failures.filter((p) => p.rule === "ui-scope").map((p) => p.line),
+    [2, 3, 3],
+  );
+  assert.deepEqual(
+    failures.filter((p) => p.rule === "ui-style").map((p) => p.code),
+    [
+      "style/missing.css",
+      "stylesheet not loaded by the manifest",
+      "stylesheet not loaded by the manifest",
+    ],
+  );
 });
