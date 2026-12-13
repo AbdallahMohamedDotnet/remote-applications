@@ -1,4 +1,4 @@
-package lifecycle
+package tasks
 
 import (
 	"encoding/json"
@@ -8,10 +8,10 @@ import (
 type TaskEvents interface {
 	Due(taskID, runID string) error
 }
-type Tasks struct{ events applications.EventEmitter }
+type Publisher struct{ events applications.EventEmitter }
 
-func NewTasks(events applications.EventEmitter) *Tasks { return &Tasks{events: events} }
-func (t *Tasks) Due(taskID, runID string) error {
+func NewPublisher(events applications.EventEmitter) *Publisher { return &Publisher{events: events} }
+func (t *Publisher) Due(taskID, runID string) error {
 	payload, err := json.Marshal(map[string]string{"taskId": taskID, "runId": runID})
 	if err != nil {
 		return err

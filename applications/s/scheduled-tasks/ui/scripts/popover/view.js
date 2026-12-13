@@ -1,4 +1,4 @@
-import { ICON } from "./config.js";
+import { ICON } from "../tasks/config.js";
 
 export function openPopover(anchor, onClose, options) {
   const panel = document.createElement("div");

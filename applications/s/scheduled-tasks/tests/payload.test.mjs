@@ -5,11 +5,11 @@ import { createServer } from 'node:http';
 import { promisify } from 'node:util';
 import test from 'node:test';
 
-const cli = new URL('./remote-schedule', import.meta.url).pathname;
+const cli = new URL('../infra/remote-schedule', import.meta.url).pathname;
 const execute = promisify(execFile);
 
 test('shipped CLI payload equals its reviewable source', () => {
-  const archive = new URL('./payload.tar.gz', import.meta.url);
+  const archive = new URL('../infra/payload.tar.gz', import.meta.url);
   const source = readFileSync(cli);
   const shipped = execFileSync('tar', ['-xOf', archive.pathname, 'infra/remote-schedule']);
   assert.deepEqual(shipped, source);
