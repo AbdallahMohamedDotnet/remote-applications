@@ -1,8 +1,8 @@
-import { createTasksApi } from "./tasksApi.js";
+import { createTasksApi } from "./api.js";
 import { ACTION_ICONS } from "./config.js";
-import { actionIcon, friendlyError, isArchived, renderTask, renderEmpty, renderSkeleton } from "./taskView.js";
-import { showDeleteConfirmation } from "./deleteConfirmation.js";
-import { openPopover } from "./popover.js";
+import { actionIcon, friendlyError, isArchived, renderTask, renderEmpty, renderSkeleton } from "./view.js";
+import { showDeleteConfirmation } from "../confirmation/view.js";
+import { openPopover } from "../popover/view.js";
 
 export function openTasks(remote, context, anchor, onClose = () => {}) {
   const openPopup = anchor

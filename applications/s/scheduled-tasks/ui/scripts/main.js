@@ -1,4 +1,4 @@
-import { installed, mountTaskTrigger } from "./taskTrigger.js";
+import { installed, mountTaskTrigger } from "./trigger/controller.js";
 
 export default function activate(remote) {
   remote.ui.register(

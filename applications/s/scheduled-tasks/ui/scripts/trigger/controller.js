@@ -1,5 +1,5 @@
-import { ICON } from "./config.js";
-import { openTasks } from "./tasksPanel.js";
+import { ICON } from "../tasks/config.js";
+import { openTasks } from "../tasks/controller.js";
 
 export function installed(remote, projectId) {
   return Boolean(projectId && remote.backend.instances.some(

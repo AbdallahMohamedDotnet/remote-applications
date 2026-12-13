@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import activate from './main.js';
-import { installed } from './taskTrigger.js';
-import { openTasks } from './tasksPanel.js';
-import { taskState, scheduleSummary, friendlyError, readableTime, isArchived } from './taskView.js';
+import { installed } from './trigger/controller.js';
+import { openTasks } from './tasks/controller.js';
+import { taskState, scheduleSummary, friendlyError, readableTime, isArchived } from './tasks/view.js';
 
 test('past and finished reminders are distinguished from resumable paused tasks', () => {
   const task = { kind: 'once', at: '2026-10-06T12:00:00Z', enabled: false, runCount: 0 };
