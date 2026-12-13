@@ -1,7 +1,7 @@
-// Package lifecycle owns Hello Remote's business-level application events. It
-// is a sibling of api because event identity and payloads are lifecycle
+// Package events owns Hello Remote's business-level application events. It
+// is a sibling of hello because event identity and payloads are lifecycle
 // concerns, while Remote core owns the event runtime and actual publication.
-package lifecycle
+package events
 
 import (
 	"encoding/json"

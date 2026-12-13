@@ -12,9 +12,9 @@ The catalog's reference example. It combines broad application capabilities:
 - **`backend/main.go`** — the required Go executable and composition root the
   server compiles and runs as a child process, reachable at
   `/api/applications/<instance>/backend/<path>`.
-- **`backend/api/`** — the importable request-handling package composed by the
+- **`backend/internal/hello/`** — the importable request-handling package composed by the
   root executable.
-- **`backend/lifecycle/`** — the importable child package that owns event
+- **`backend/internal/events/`** — the importable child package that owns event
   publication inside that same process.
 - **Application events** — separate `greetings.greeted` and
   `inspections.container-inspected` publishers. Hello Remote does not
@@ -75,7 +75,7 @@ process, `DataDir`, and counter.
 **A server that runs an application backend needs a Go toolchain**, because backend
 source is compiled on the host. Without one, the install reports that on the
 instance instead of failing the server. See
-[14 — Troubleshooting](../../docs/dev/installable-applications/14-troubleshooting.md).
+[14 — Troubleshooting](https://github.com/futrx-com/remote.futrx/blob/main/docs/dev/installable-applications/14-troubleshooting.md).
 
 ## What it does
 
@@ -114,7 +114,7 @@ server, open the panel, and the number is still there.
 Each successful counter increment publishes the manifest-declared
 `greetings.greeted` event, and each successful container inspection publishes
 `inspections.container-inspected`. Both carry versioned JSON payloads.
-`backend/lifecycle/` owns the two typed publisher interfaces and their concrete
+`backend/internal/events/` owns the two typed publisher interfaces and their concrete
 emitters while Remote constructs and binds the event runtime from the manifest.
 The API depends on those interfaces; it does not implement or initialize a
 publisher. The manifest deliberately
@@ -136,13 +136,14 @@ memory, and uptime. Each has an independent **Refresh** action.
 |---|---|
 | `application.json` | The application identity, both scopes, base image, real greeting input, port, service, install path, health check, host tool, two publishers, explicit UI mapping, and backend policy. |
 | `backend/main.go` | The required executable and composition root. It receives core-owned runtime capabilities and wires the API to the lifecycle publishers. |
-| `backend/api/api.go` | The host backend contract (`Describe`, `Init`, `Handle`) and request router. |
-| `backend/api/greeting.go`, `backend/api/visits.go` | Greeting and echo routes, the per-instance persistent counter, and the request-side business trigger for the greeting event. |
-| `backend/api/container.go`, `backend/api/service.go` | Bounded host calls into the installed inspection command and the proxied HTTP service. |
-| `backend/lifecycle/greetings.go` | The typed `greetings.greeted` identity and payload. It emits through `Runtime.Events`; publisher registration and validation remain core-owned. |
-| `backend/lifecycle/inspections.go` | The independent `inspections.container-inspected` publisher contract and payload. |
+| `backend/internal/hello/api.go` | The host backend contract (`Describe`, `Init`, `Handle`) and request router. |
+| `backend/internal/hello/greeting.go`, `backend/internal/hello/visits.go` | Greeting and echo routes, the per-instance persistent counter, and the request-side business trigger for the greeting event. |
+| `backend/internal/hello/container.go`, `backend/internal/hello/service.go` | Bounded host calls into the installed inspection command and the proxied HTTP service. |
+| `backend/internal/events/greetings.go` | The typed `greetings.greeted` identity and payload. It emits through `Runtime.Events`; publisher registration and validation remain core-owned. |
+| `backend/internal/events/inspections.go` | The independent `inspections.container-inspected` publisher contract and payload. |
 | `backend/container/cmd/hello-remote-info/main.go` | The container program. Only `package main` and `func main()` are required. |
-| `backend/container/cmd/hello-remote-service/` | A supervised HTTP service with separate command dispatch, configuration decoding, serving, and health-probe owners. |
+| `backend/container/cmd/hello-remote-service/main.go` | Starts the command with the build version supplied by Remote. |
+| `backend/container/internal/greeting/` | Handles command dispatch, configuration, HTTP serving and health probes. |
 | `backend/container/internal/containerinfo/` | Container-only inspection code and tests. Remote packages and builds it without backend-owned shell. |
 | `application.json.service` | Command, environment mappings, process identity, restart policy, and systemd hardening. |
 | `infra/install.sh` | Idempotent service-account and persistent-state provisioning using platform-supplied install metadata. |
@@ -153,14 +154,13 @@ memory, and uptime. Each has an independent **Refresh** action.
 | `ui/scripts/uploadTracker.js` | Cohesive upload observation and one-shot pass-through claim state. |
 | `ui/views/panel.html`, `ui/style/hello.css` | The two conventions — views loaded by name, CSS written against the platform's theme tokens. |
 
-Full documentation is in [`docs/dev/installable-applications/`](../../docs/dev/installable-applications/); the tutorial that builds an
+Full documentation is in [`docs/dev/installable-applications/`](https://github.com/futrx-com/remote.futrx/tree/main/docs/dev/installable-applications/); the tutorial that builds an
 application from nothing is
-[07 — Tutorial](../../docs/dev/installable-applications/07-tutorial-build-an-application.md).
+[07 — Tutorial](https://github.com/futrx-com/remote.futrx/blob/main/docs/dev/installable-applications/07-tutorial-build-an-application.md).
 
 ## Editing it
 
-The `ui/` and `backend/` trees are embedded in the
-binary, so changes need a backend rebuild — `npm run dev` will not pick them up.
-A `backend/` edit is recompiled by the server on the next start because the
-build fingerprint changed. Container-source changes also change its generated
-build identity, so installed copies are reprovisioned without regenerating an archive.
+From the marketplace root run `tools/marketplace check hello-remote`. The catalog
+tests build the host and verify its routes, then compile both commands from the
+generated container payload. To try the changes on a test server, follow the
+[QA guide](../../../.development/qa/README.md) and run `tools/qa-push hello-remote`.

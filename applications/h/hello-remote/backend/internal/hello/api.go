@@ -1,11 +1,11 @@
-// Package api implements Hello Remote's host API. The executable composition
+// Package hello implements Hello Remote's host API. The executable composition
 // root lives at backend/main.go; this package owns only request handling.
-package api
+package hello
 
 import (
 	"sync"
 
-	appLifecycle "futrx.local/catalog/applications/hello-remote/backend/lifecycle"
+	"futrx.local/catalog/applications/hello-remote/backend/internal/events"
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -13,8 +13,8 @@ type api struct {
 	router           *applications.Router
 	inspectContainer func(string) (containerFacts, error)
 	inspectService   func(int) (serviceHealth, error)
-	greetings        appLifecycle.GreetingEvents
-	inspections      appLifecycle.InspectionEvents
+	greetings        events.GreetingEvents
+	inspections      events.InspectionEvents
 
 	mu       sync.Mutex
 	instance applications.Instance
@@ -56,15 +56,15 @@ func (b *api) Handle(request applications.Request) (applications.Response, error
 // New constructs the request API from lifecycle dependencies supplied by the
 // backend composition root.
 func New(
-	greetings appLifecycle.GreetingEvents,
-	inspections appLifecycle.InspectionEvents,
+	greetings events.GreetingEvents,
+	inspections events.InspectionEvents,
 ) applications.Backend {
 	return handler(greetings, inspections)
 }
 
 func handler(
-	greetings appLifecycle.GreetingEvents,
-	inspections appLifecycle.InspectionEvents,
+	greetings events.GreetingEvents,
+	inspections events.InspectionEvents,
 ) *api {
 	h := &api{
 		router:           applications.NewRouter(),

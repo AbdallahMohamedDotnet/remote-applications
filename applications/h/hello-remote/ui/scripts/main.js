@@ -3,9 +3,8 @@
 // The default export runs once, after sign-in, with the extension API. It adds
 // controls across every extension slot plus the applications panel. Together
 // they expose the complete frontend API and call this application's own Go
-// backend. That round trip — browser to the backend/api entry point the server
-// compiled with its sibling backend/lifecycle package — is the center of the
-// example.
+// backend. The host wires backend/internal/hello to the publishers in
+// backend/internal/events.
 
 import { mountContainerPanel } from "./containerPanel.js";
 import { mountServicePanel } from "./servicePanel.js";

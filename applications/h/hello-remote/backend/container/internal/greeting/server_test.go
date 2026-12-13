@@ -1,4 +1,4 @@
-package main
+package greeting
 
 import (
 	"encoding/base64"
@@ -24,7 +24,7 @@ func TestConfigurationAndHealthResponse(t *testing.T) {
 
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	response := httptest.NewRecorder()
-	serviceHandler(config).ServeHTTP(response, request)
+	serviceHandler(config, "test-build").ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", response.Code)
 	}
@@ -33,7 +33,7 @@ func TestConfigurationAndHealthResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	if body.Status != "ok" || body.Message != "Welcome from the container service." ||
-		body.ProvisionedVersion != "10" {
+		body.Version != "test-build" || body.ProvisionedVersion != "10" {
 		t.Fatalf("health response = %+v", body)
 	}
 }

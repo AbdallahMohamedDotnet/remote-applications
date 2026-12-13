@@ -1,4 +1,4 @@
-package api
+package hello
 
 import (
 	"encoding/json"
@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	appLifecycle "futrx.local/catalog/applications/hello-remote/backend/lifecycle"
+	"futrx.local/catalog/applications/hello-remote/backend/internal/events"
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -44,12 +44,12 @@ func newTestBackendWithEvents(
 	t *testing.T,
 	dataDir string,
 	env map[string]string,
-	events applications.EventEmitter,
+	emitter applications.EventEmitter,
 ) *api {
 	t.Helper()
 	b := handler(
-		appLifecycle.NewGreetings(events),
-		appLifecycle.NewInspections(events),
+		events.NewGreetings(emitter),
+		events.NewInspections(emitter),
 	)
 	if err := b.Init(applications.Instance{
 		ID: "test", ApplicationID: "hello-remote", Scope: "global",

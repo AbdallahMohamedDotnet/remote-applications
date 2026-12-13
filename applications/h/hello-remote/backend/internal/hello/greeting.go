@@ -1,4 +1,4 @@
-package api
+package hello
 
 import (
 	"encoding/json"

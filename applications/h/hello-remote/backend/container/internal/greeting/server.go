@@ -1,4 +1,4 @@
-package main
+package greeting
 
 import (
 	"encoding/json"
@@ -14,7 +14,7 @@ type healthResponse struct {
 	ProvisionedVersion string `json:"provisionedVersion"`
 }
 
-func serve(port int, getenv func(string) string) error {
+func serve(port int, version string, getenv func(string) string) error {
 	config, err := configurationFromEnv(getenv)
 	if err != nil {
 		return err
@@ -25,13 +25,13 @@ func serve(port int, getenv func(string) string) error {
 	}
 	server := &http.Server{
 		Addr:              "0.0.0.0:" + strconv.Itoa(port),
-		Handler:           serviceHandler(config),
+		Handler:           serviceHandler(config, version),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return server.ListenAndServe()
 }
 
-func serviceHandler(config configuration) http.Handler {
+func serviceHandler(config configuration, version string) http.Handler {
 	router := http.NewServeMux()
 	handle := func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
