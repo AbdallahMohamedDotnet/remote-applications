@@ -1,6 +1,6 @@
 import { mountInspectionRefresh } from "./inspectionRefresh.js";
 
-export function mountContainerPanel(host, backend, target, isDisposed) {
+export function mountContainerPanel(host, load, isDisposed) {
   const refresh = host.querySelector("[data-container-refresh]");
   const status = host.querySelector("[data-container-status]");
   const facts = host.querySelector("[data-container-facts]");
@@ -23,7 +23,7 @@ export function mountContainerPanel(host, backend, target, isDisposed) {
   return mountInspectionRefresh({
     refresh,
     isDisposed,
-    load: () => backend.call("container", target),
+    load,
     onLoading: () => {
       status.hidden = false;
       status.textContent = "Inspecting the container…";

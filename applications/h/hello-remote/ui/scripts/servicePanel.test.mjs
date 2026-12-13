@@ -1,3 +1,4 @@
+import { createHelloApi } from "./helloApi.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -29,7 +30,7 @@ test("loads service facts and removes its refresh listener on cleanup", async ()
   };
   const target = { projectId: "project-1" };
 
-  const dispose = mountServicePanel(elements.host, backend, target, () => false);
+  const dispose = mountServicePanel(elements.host, createHelloApi(backend, target).service, () => false);
   assert.equal(elements.refresh.disabled, true);
   assert.equal(elements.status.textContent, "Calling the supervised service…");
 

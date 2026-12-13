@@ -1,3 +1,4 @@
+import { createHelloApi } from "./helloApi.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -34,7 +35,7 @@ test("loads container facts and hides the loading status on success", async () =
     }),
   };
 
-  mountContainerPanel(elements.host, backend, {}, () => false);
+  mountContainerPanel(elements.host, createHelloApi(backend, {}).container, () => false);
   assert.equal(elements.refresh.disabled, true);
   assert.equal(elements.status.hidden, false);
   assert.equal(elements.status.textContent, "Inspecting the container…");

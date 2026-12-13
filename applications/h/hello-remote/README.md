@@ -148,7 +148,8 @@ memory, and uptime. Each has an independent **Refresh** action.
 | `application.json.service` | Command, environment mappings, process identity, restart policy, and systemd hardening. |
 | `infra/install.sh` | Idempotent service-account and persistent-state provisioning using platform-supplied install metadata. |
 | `skills/hello-remote-inspector/SKILL.md` | A project-scoped agent workflow that verifies the service and its runtime metadata. |
-| `ui/scripts/main.js` | The entry module: activates the showcase, card action, applications panel, and cleanup. |
+| `ui/scripts/main.js` | Registers the showcase, card action and applications panel. |
+| `ui/scripts/greetings.js`, `ui/scripts/helloApi.js` | Greeting views and their project-scoped backend operations. |
 | `ui/scripts/containerPanel.js`, `ui/scripts/servicePanel.js`, `ui/scripts/inspectionRefresh.js` | Container and service presentation with one disposal-safe refresh lifecycle. |
 | `ui/scripts/showcase.js`, `ui/scripts/showcaseExplorer.js` | Slot registration and the live explorer for the complete frontend API. |
 | `ui/scripts/uploadTracker.js` | Cohesive upload observation and one-shot pass-through claim state. |

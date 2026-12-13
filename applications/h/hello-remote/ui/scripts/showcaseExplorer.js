@@ -1,3 +1,5 @@
+import { createHelloApi } from "./helloApi.js";
+
 // Presentation and interaction for the frontend capability explorer. The
 // showcase composition module decides where this UI appears; this module owns
 // only its DOM lifecycle and the extension API calls it demonstrates.
@@ -43,7 +45,7 @@ export function openFrontendExplorer(remote, context, uploads) {
 function mountExplorer(body, remote, context, uploads, close) {
   const output = body.querySelector("[data-showcase-output]");
   const controls = new AbortController();
-  const target = { projectId: context.projectId };
+  const api = createHelloApi(remote.backend, context);
 
   showExplorerFacts(body, remote, context, uploads.snapshot());
 
@@ -56,7 +58,7 @@ function mountExplorer(body, remote, context, uploads, close) {
         button,
         remote,
         context,
-        target,
+        api,
         output,
         uploads,
         controls.signal,
@@ -79,44 +81,26 @@ function showExplorerFacts(body, remote, context, uploadSnapshot) {
   setText(body, "uploads", uploadSummary(uploadSnapshot));
 }
 
-function invokeExplorerAction(button, remote, context, target, output, uploads, signal, close) {
+function invokeExplorerAction(button, remote, context, api, output, uploads, signal, close) {
   switch (button.dataset.showcaseAction) {
     case "call":
-      void showResult(button, output, () => remote.backend.call("echo", {
-        ...target,
-        method: "POST",
-        body: { message: "Hello from the frontend API" },
-        query: { source: "frontend-showcase" },
-        headers: { "X-Hello-Remote": "frontend-showcase" },
-        signal,
-      }));
+      void showResult(button, output, signal, () => api.echo(signal));
       break;
     case "fetch":
-      void showResult(button, output, async () => {
-        const response = await remote.backend.fetch("hello", {
-          ...target,
-          headers: { "X-Hello-Remote": "frontend-showcase" },
-          signal,
-        });
-        return {
-          status: response.status,
-          contentType: response.headers.get("Content-Type"),
-          body: await response.json(),
-        };
-      });
+      void showResult(button, output, signal, () => api.fetchHello(signal));
       break;
     case "describe":
-      void showResult(button, output, () => remote.backend.describe(target));
+      void showResult(button, output, signal, api.describe);
       break;
     case "url":
-      void showResult(button, output, () => ({
-        backend: remote.backend.url("hello", target),
+      void showResult(button, output, signal, () => ({
+        backend: api.url(),
         view: remote.views.url("panel"),
         asset: remote.assets.url("assets/logo.svg"),
       }));
       break;
     case "view":
-      void showResult(button, output, async () => {
+      void showResult(button, output, signal, async () => {
         const html = await remote.views.load("panel");
         return { name: "panel", characters: html.length, preview: html.slice(0, 180) };
       });
@@ -136,18 +120,19 @@ function invokeExplorerAction(button, remote, context, target, output, uploads, 
   }
 }
 
-async function showResult(button, output, work) {
+async function showResult(button, output, signal, work) {
   button.disabled = true;
   output.textContent = "Working…";
   try {
     const result = await work();
+    if (signal.aborted) return;
     output.textContent = typeof result === "string"
       ? result
       : JSON.stringify(result, null, 2);
   } catch (error) {
-    output.textContent = `Error: ${error.message}`;
+    if (!signal.aborted) output.textContent = `Error: ${error.message}`;
   } finally {
-    button.disabled = false;
+    if (!signal.aborted) button.disabled = false;
   }
 }
 

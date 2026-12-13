@@ -1,6 +1,6 @@
 import { mountInspectionRefresh } from "./inspectionRefresh.js";
 
-export function mountServicePanel(host, backend, target, isDisposed) {
+export function mountServicePanel(host, load, isDisposed) {
   const refresh = host.querySelector("[data-service-refresh]");
   const status = host.querySelector("[data-service-status]");
   const facts = host.querySelector("[data-service-facts]");
@@ -19,7 +19,7 @@ export function mountServicePanel(host, backend, target, isDisposed) {
   return mountInspectionRefresh({
     refresh,
     isDisposed,
-    load: () => backend.call("service", target),
+    load,
     onLoading: () => {
       status.textContent = "Calling the supervised service…";
     },
