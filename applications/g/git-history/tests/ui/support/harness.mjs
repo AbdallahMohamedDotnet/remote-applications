@@ -121,7 +121,7 @@ export async function serve(page) {
     }
     const type = pathname.endsWith(".css") ? "text/css" : "text/javascript";
     try {
-      const body = await readFile(new URL(`../../${pathname.slice(1)}`, import.meta.url), "utf8");
+      const body = await readFile(new URL(`../../../ui/${pathname.slice(1)}`, import.meta.url), "utf8");
       await route.fulfill({ contentType: type, body });
     } catch {
       await route.fulfill({ status: 404, body: "" });

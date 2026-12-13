@@ -44,12 +44,12 @@ repository or commit Git History will not act on answers `400`.
 ### Host backend layers
 
 - `backend/main.go` composes the API with the container runner.
-- `backend/api/` validates input sizes, runs one container command per
+- `backend/internal/history/` validates input sizes, runs one container command per
   request, and re-encodes the answer through typed values rather than passing
   container output through.
-- `backend/containerio/` runs `lxc exec`, writes the request on stdin, bounds
+- `backend/internal/containerio/` runs `lxc exec`, writes the request on stdin, bounds
   stdout at 16 MiB and stderr at 4 KiB, and maps exit statuses to errors.
-- `backend/config/` holds the program path, deadlines, and input bounds.
+- `backend/internal/config/` holds the program path, deadlines, and input bounds.
 
 The manifest sets `backend.background`, so Remote restores a running copy's
 backend when the server starts instead of on the first call. Every project
@@ -70,18 +70,18 @@ for staging, a checkpoint commit, and a checkout.
 
 ### Remote extension layers
 
-- `api/historyApi.js` calls the backend routes and turns a dirty refusal into a
+- `history/api.js` calls the backend routes and turns a dirty refusal into a
   `DirtyWorkingTreeError` that carries the files.
-- `services/repositoryAvailability.js` remembers per project whether a
+- `repositories/service.js` remembers per project whether a
   repository exists, so the drawer's `when` can answer synchronously. It starts
   the check, then calls `remote.ui.refreshVisibility()` once a repository is
   found, and checks again on `chat.run.finished` until one is.
-- `services/historySession.js` holds the drawer's state without touching the
+- `history/service.js` holds the drawer's state without touching the
   DOM: selection, loading, the switch, and the checkpoint form. A slow answer
   for an earlier click never replaces a later one.
-- `presentation/historyView.js` renders that state. Repository text, commit
+- `history/view.js` renders that state. Repository text, commit
   subjects, author names and patches are only ever set as text.
-- `controllers/historyDrawerController.js` connects the two, owns the header
+- `history/controller.js` connects the two, owns the header
   status and the refresh action, and reloads every time the drawer reopens.
 
 Hosts without `remote.ui.refreshVisibility()` cannot reveal the drawer later,
@@ -166,7 +166,7 @@ Checks:
 
 ```sh
 tools/marketplace check git-history          # loader, go vet/test, node tests
-FUTRX_BROWSER_TEST=1 node --test applications/g/git-history/ui/tests/browser.test.mjs
+FUTRX_BROWSER_TEST=1 node --test applications/g/git-history/tests/ui/browser.test.mjs
 ```
 
 The browser test needs Playwright with Chromium. To check a running copy by

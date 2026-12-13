@@ -1,5 +1,5 @@
-import { DirtyWorkingTreeError } from "../api/historyApi.js";
-import { COMMIT_LIMIT } from "../config/drawer.js";
+import { DirtyWorkingTreeError } from "./api.js";
+import { COMMIT_LIMIT } from "./config.js";
 import { shortSha } from "./format.js";
 
 // One drawer's view of the project's repositories: which repository and

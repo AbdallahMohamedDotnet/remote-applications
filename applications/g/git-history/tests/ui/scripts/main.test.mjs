@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import activate from "../scripts/main.js";
-import { whenShown } from "../scripts/presentation/paneVisibility.js";
-import { formatDate, headerStatus, repoLabel, shortSha } from "../scripts/services/format.js";
-import { inProjectWorkspace } from "../scripts/services/workspaceTarget.js";
+import activate from "../../../ui/scripts/main.js";
+import { whenShown } from "../../../ui/scripts/history/visibility.js";
+import { formatDate, headerStatus, repoLabel, shortSha } from "../../../ui/scripts/history/format.js";
+import { inProjectWorkspace } from "../../../ui/scripts/workspace/path.js";
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const CWD = "/var/lib/remote/projects/demo/workspace";

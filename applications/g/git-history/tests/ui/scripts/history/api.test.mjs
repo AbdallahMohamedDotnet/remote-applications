@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createHistoryApi, DirtyWorkingTreeError, hasRepositories } from "../scripts/api/historyApi.js";
+import { createHistoryApi, DirtyWorkingTreeError, hasRepositories } from "../../../../ui/scripts/history/api.js";
 
 function fakeRemote(status, body) {
   const calls = [];

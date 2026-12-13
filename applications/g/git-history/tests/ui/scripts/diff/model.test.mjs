@@ -6,7 +6,7 @@ import {
   isDeletedFile,
   isNewFile,
   parseUnifiedDiff,
-} from "../scripts/services/diffModel.js";
+} from "../../../../ui/scripts/diff/model.js";
 
 const sample = [
   "commit abc123",
