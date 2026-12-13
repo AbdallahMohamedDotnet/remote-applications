@@ -25,4 +25,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: tools/marketplace check-pr "origin/$GITHUB_BASE_REF"
+      - name: Validate the pull request
+        env:
+          ARCHITECTURE_REPORT: ${{ runner.temp }}/architecture.json
+        run: tools/marketplace check-pr "origin/$GITHUB_BASE_REF"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: architecture-report
+          path: ${{ runner.temp }}/architecture.json
+          if-no-files-found: warn
+      - name: Test the guardrails and PR reporter
+        if: always()
+        run: |
+          go -C .development/guardrails/backend/architecture test ./...
+          go -C .development/guardrails/backend/architecture vet ./...
+          node --experimental-vm-modules --no-warnings --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs

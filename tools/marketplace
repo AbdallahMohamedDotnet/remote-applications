@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Marketplace tooling shared by CI and contributors.
 #
+#   tools/marketplace architecture [id] [--all] [--prune]
 #   tools/marketplace check <id>...          validate applications
 #   tools/marketplace check-pr <base-ref>    validate what a pull request changes
 #   tools/marketplace plan [<id>]            print applications whose current version is unpublished
@@ -93,13 +94,25 @@ check_one() {
 	((${#tests[@]} == 0)) || node --test "${tests[@]}"
 }
 
+architecture() {
+	node --experimental-vm-modules --no-warnings .development/guardrails/check.mjs "$@"
+}
+
 cmd_check() {
-	(($# > 0)) || set -- $(all_ids)
+	if (($# == 0)); then
+		architecture
+		set -- $(all_ids)
+	else
+		for id in "$@"; do architecture "$id"; done
+	fi
 	for id in "$@"; do check_one "$id"; done
 }
 
 cmd_check_pr() {
-	local base=$1 ids
+	local base=$1 ids ancestor
+	ancestor=$(git merge-base "$base" HEAD)
+	# Scan every application, including on guardrail-only PRs and removals.
+	ARCHITECTURE_BASE="$ancestor" architecture
 	ids=$(git diff --name-only "$base"...HEAD | ids_in)
 	[ -n "$ids" ] || { echo "No application changed."; return; }
 	(($(wc -l <<<"$ids") == 1)) || die "a pull request may change only one application (changed: $(echo $ids))"
@@ -188,10 +201,11 @@ cmd_publish() {
 }
 
 case ${1:-} in
+architecture) shift; architecture "$@" ;;
 check) shift; cmd_check "$@" ;;
 check-pr) shift; cmd_check_pr "$@" ;;
 plan) shift; cmd_plan "$@" ;;
 package) shift; cmd_package "$@" ;;
 publish) shift; cmd_publish "$@" ;;
-*) sed -n '2,10p' "$0"; exit 2 ;;
+*) sed -n '2,11p' "$0"; exit 2 ;;
 esac

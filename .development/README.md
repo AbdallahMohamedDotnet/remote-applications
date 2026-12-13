@@ -1,0 +1,72 @@
+# Development
+
+Start with [local setup](setup/README.md) and the README of the application
+you are changing. Read the relevant guides before editing. The [Remote
+documentation](https://github.com/futrx-com/remote.futrx/tree/main/docs/dev/installable-applications)
+defines the platform contract. These guides define conventions for this marketplace.
+
+| Area | Read before changing |
+| --- | --- |
+| [Application](guardrails/application/README.md) | Package layout, manifest, README and capabilities |
+| [Backend](guardrails/backend/README.md) | Host and container builds, private Go packages and imports |
+| [Frontend](guardrails/frontend/README.md) | Extension modules, activation, disposal and styling |
+| [Infrastructure](guardrails/infrastructure/README.md) | Install, upgrade and removal scripts |
+
+## Before handoff
+
+From the repository root, replace browser with your application id.
+
+```sh
+tools/marketplace architecture browser
+tools/marketplace check browser
+```
+
+The first command needs Go and Node only. The second includes the first,
+validates the package with Remote and runs the application's tests. Omit
+the id to check the entire catalog. Use the [QA guide](qa/README.md) for
+runtime changes. Report the checks you ran and anything left unverified.
+
+## Existing violations
+
+```sh
+tools/marketplace architecture browser --all
+tools/marketplace architecture browser --prune
+```
+
+The [baseline](guardrails/architecture-baseline.json) records pre-existing
+violations by file, rule and offending code. Moving a line keeps its identity.
+New violations and obsolete exceptions fail the check. Use --all to include
+known violations in the output. After fixing one, use --prune and include the
+removal in your change. Omit the id for deleted applications. Never add an
+exception. CI compares the baseline against the pull request's merge base.
+
+## Pull requests
+
+Validation runs `tools/marketplace check-pr "origin/main"` on committed changes.
+It scans the full catalog for architectural violations, even on tooling changes,
+then applies the one-application and published-version checks and tests the
+changed package. Release builds run the same package and architecture checks.
+
+After the reporting workflow lands on main, it uses the validation result
+and JSON report to comment on changed lines and summarize findings outside
+the diff. It resolves fixed threads and reopens unresolved ones on the next
+push. It reads the report as data and runs only default-branch reporting code.
+
+- **architecture violation** means the report contains findings.
+- **rejected** means validation failed.
+- **ready to merge** means validation passed with a clean report. Review
+  approval and merge conflicts are separate.
+
+## Maintaining the checks
+
+Each named rule in a guide supplies the quoted guidance for its PR comment.
+Keep its identifier stable and its bullet on one line. Update the check and
+its regression tests together. Run these commands from the repository root.
+
+```sh
+tools/marketplace architecture
+go -C .development/guardrails/backend/architecture test ./...
+go -C .development/guardrails/backend/architecture vet ./...
+node --experimental-vm-modules --no-warnings --test .development/guardrails/*.test.mjs .github/scripts/*.test.cjs
+git diff --check
+```

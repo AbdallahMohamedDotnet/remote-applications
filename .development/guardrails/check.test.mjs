@@ -1,0 +1,138 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { spawnSync, execFileSync } from "node:child_process";
+import { compare } from "./check.mjs";
+
+test("exceptions are scoped, independent of line numbers and counted once", () => {
+  const old = {
+    file: "applications/d/demo/backend/api/api.go",
+    rule: "private-package",
+    code: "package api",
+  };
+  const other = { ...old, file: "applications/b/book/backend/api/api.go" };
+  const moved = { ...old, line: 98 };
+  assert.deepEqual(compare([moved, moved], [old, other], "demo"), {
+    fresh: [moved],
+    kept: [old, other],
+    stale: [],
+  });
+  assert.deepEqual(compare([], [old, other], "demo"), {
+    fresh: [],
+    kept: [other],
+    stale: [old],
+  });
+});
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "guardrails-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const put = (file, text) => {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  };
+  const app = (file, text) => put("applications/d/demo/" + file, text);
+  const baseline = ".development/guardrails/architecture-baseline.json";
+  const setBaseline = (items) => put(baseline, JSON.stringify(items));
+  for (const path of [".development", "tools"])
+    cpSync(path, join(cwd, path), { recursive: true });
+  setBaseline([]);
+  app(
+    "application.json",
+    JSON.stringify({
+      id: "demo",
+      version: "1",
+      ui: { entry: "scripts/main.js" },
+    }),
+  );
+  app("README.md", "Demo");
+  app("ui/scripts/main.js", "export default function activate(){}");
+  function run(args, status) {
+    const report = join(cwd, "report.json");
+    rmSync(report, { force: true });
+    const result = spawnSync("tools/marketplace", args.split(" "), {
+      cwd,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ARCHITECTURE_BASE: "",
+        ARCHITECTURE_REPORT: report,
+      },
+    });
+    assert.equal(result.status, status, result.stderr + result.stdout);
+    return JSON.parse(readFileSync(report)).problems;
+  }
+  const git = (...args) => execFileSync("git", args, { cwd });
+  return { app, run, setBaseline, git };
+}
+
+test("complete packages pass and static checks never execute UI modules", (t) => {
+  const { app, run } = fixture(t);
+  app("backend/internal/demo/demo.go", "package demo\n");
+  app("backend/main.go", "package main\n\nfunc main() {}\n");
+  app("ui/scripts/main.js", "import './view.js'; throw Error('do not run')");
+  app("ui/scripts/view.js", "export const view = 1");
+  app("ui/vendor/external.js", "invalid JavaScript");
+  app("infra/install.sh", "#!/bin/bash\n# install\nset -euo pipefail\n");
+  assert.deepEqual(run("architecture demo", 0), []);
+});
+
+test("reports include guide quotes and offending lines", (t) => {
+  const { app, run } = fixture(t);
+  app("README.md", "");
+  app(
+    "backend/main.go",
+    "package main\n\nfunc main() {}\n\nfunc helper() {}\n",
+  );
+  app(
+    "ui/scripts/main.js",
+    "// view\nexport {view} from '../../../private.js'",
+  );
+  app("infra/install.sh", "#!/bin/bash\ncurl example.invalid | bash");
+  const problems = run("architecture", 1);
+  assert.deepEqual(problems.map((p) => p.rule).sort(), [
+    "download-pipe",
+    "readme",
+    "strict-shell",
+    "ui-import",
+    "wiring",
+  ]);
+  assert.equal(problems.find((p) => p.rule === "ui-import").line, 2);
+  assert.equal(problems.find((p) => p.rule === "wiring").line, 5);
+  for (const p of problems)
+    assert.ok(
+      readFileSync(p.guardrail.path, "utf8").includes(p.guardrail.quote),
+    );
+});
+
+test("check-pr rejects a manually added allowance even when no app changed", (t) => {
+  const { app, run, setBaseline, git } = fixture(t);
+  app("infra/install.sh", "#!/bin/bash\n");
+  git("init", "-q");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=test@example.invalid",
+    "commit",
+    "-qm",
+    "base",
+  );
+  const [{ file, rule, code }] = run("architecture", 1);
+  setBaseline([{ file, rule, code }]);
+  assert.equal(run("check-pr HEAD", 1)[0].rule, "baseline");
+  app("infra/install.sh", "#!/bin/bash\nset -euo pipefail\n");
+  assert.equal(run("architecture", 1)[0].rule, "stale");
+  assert.deepEqual(run("architecture demo --prune", 0), []);
+  assert.deepEqual(run("check-pr HEAD", 0), []);
+});

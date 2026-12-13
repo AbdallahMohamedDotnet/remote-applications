@@ -2,6 +2,9 @@
 
 Reviewed applications for [remote.futrx](https://github.com/futrx-com/remote.futrx).
 
+See the [development guide](.development/README.md) for architecture rules,
+local setup and QA, and [Contributing](CONTRIBUTING.md) for pull requests.
+
 ## Submit an application
 
 1. Fork this repository.
@@ -20,10 +23,11 @@ cannot be changed.
 
 ## Check locally (optional)
 
-Pull requests are checked automatically. To run the same checks first (needs Go
+Pull requests are checked automatically. To run the same checks first (needs Git, Bash, jq, Go
 and Node.js):
 
 ```sh
+tools/marketplace architecture <id>
 git clone https://github.com/futrx-com/remote.futrx .core
 tools/marketplace check <id>
 ```

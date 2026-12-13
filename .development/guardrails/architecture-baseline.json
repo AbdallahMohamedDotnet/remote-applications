@@ -1,0 +1,307 @@
+[
+  {
+    "file": "applications/b/browser/infra/preinstall.sh",
+    "rule": "strict-shell",
+    "code": "Bash strict mode"
+  },
+  {
+    "file": "applications/c/code-server/backend/api/api.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/c/code-server/backend/api/api_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/c/code-server/backend/config/settings.go",
+    "rule": "private-package",
+    "code": "package config"
+  },
+  {
+    "file": "applications/c/code-server/backend/containerio/settings.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  },
+  {
+    "file": "applications/c/code-server/backend/settings/store.go",
+    "rule": "private-package",
+    "code": "package settings"
+  },
+  {
+    "file": "applications/f/file-manager/backend/api/api.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/f/file-manager/backend/api/api_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/f/file-manager/backend/config/limits.go",
+    "rule": "private-package",
+    "code": "package config"
+  },
+  {
+    "file": "applications/f/file-manager/backend/containerio/files.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  },
+  {
+    "file": "applications/f/file-manager/backend/containerio/files_test.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  },
+  {
+    "file": "applications/f/file-manager/backend/service/archives/downloads.go",
+    "rule": "private-package",
+    "code": "package archives"
+  },
+  {
+    "file": "applications/f/file-manager/backend/service/archives/downloads_test.go",
+    "rule": "private-package",
+    "code": "package archives"
+  },
+  {
+    "file": "applications/g/git-history/backend/api/api.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/g/git-history/backend/api/api_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/g/git-history/backend/config/limits.go",
+    "rule": "private-package",
+    "code": "package config"
+  },
+  {
+    "file": "applications/g/git-history/backend/containerio/git.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  },
+  {
+    "file": "applications/g/git-history/backend/containerio/git_test.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/api/api.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/api/api_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/api/container.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/api/greeting.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/api/service.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/api/visits.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/config.go",
+    "rule": "entry",
+    "code": "extra executable file"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/config.go",
+    "rule": "wiring",
+    "code": "configurationFromEnv"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/config.go",
+    "rule": "wiring",
+    "code": "const provisionedVersionPath"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/config.go",
+    "rule": "wiring",
+    "code": "readProvisionedVersion"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/config.go",
+    "rule": "wiring",
+    "code": "type configuration"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/health.go",
+    "rule": "entry",
+    "code": "extra executable file"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/health.go",
+    "rule": "wiring",
+    "code": "health"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/health.go",
+    "rule": "wiring",
+    "code": "probe"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/main.go",
+    "rule": "wiring",
+    "code": "parsePort"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/main.go",
+    "rule": "wiring",
+    "code": "run"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/server.go",
+    "rule": "entry",
+    "code": "extra executable file"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/server.go",
+    "rule": "wiring",
+    "code": "serve"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/server.go",
+    "rule": "wiring",
+    "code": "serviceHandler"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/container/cmd/hello-remote-service/server.go",
+    "rule": "wiring",
+    "code": "type healthResponse"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/lifecycle/greetings.go",
+    "rule": "private-package",
+    "code": "package lifecycle"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/lifecycle/greetings_test.go",
+    "rule": "private-package",
+    "code": "package lifecycle"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/lifecycle/inspections.go",
+    "rule": "private-package",
+    "code": "package lifecycle"
+  },
+  {
+    "file": "applications/h/hello-remote/backend/lifecycle/inspections_test.go",
+    "rule": "private-package",
+    "code": "package lifecycle"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/api.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/api_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/clock.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/cron.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/cron_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/execution.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/store.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/api/task.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/lifecycle/tasks.go",
+    "rule": "private-package",
+    "code": "package lifecycle"
+  },
+  {
+    "file": "applications/s/scheduled-tasks/backend/lifecycle/tasks_test.go",
+    "rule": "private-package",
+    "code": "package lifecycle"
+  },
+  {
+    "file": "applications/t/terminal/backend/api/api.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/t/terminal/backend/api/api_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/t/terminal/backend/api/browser_test.go",
+    "rule": "private-package",
+    "code": "package api"
+  },
+  {
+    "file": "applications/t/terminal/backend/config/config.go",
+    "rule": "private-package",
+    "code": "package config"
+  },
+  {
+    "file": "applications/t/terminal/backend/container/cmd/remote-terminal/main.go",
+    "rule": "wiring",
+    "code": "const usage"
+  },
+  {
+    "file": "applications/t/terminal/backend/container/cmd/remote-terminal/main.go",
+    "rule": "wiring",
+    "code": "run"
+  },
+  {
+    "file": "applications/t/terminal/backend/containerio/bridge.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  },
+  {
+    "file": "applications/t/terminal/backend/containerio/bridge_test.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  },
+  {
+    "file": "applications/t/terminal/backend/containerio/process.go",
+    "rule": "private-package",
+    "code": "package containerio"
+  }
+]
