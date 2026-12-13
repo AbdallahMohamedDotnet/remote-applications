@@ -25,4 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: tools/marketplace check-pr "origin/$GITHUB_BASE_REF"
+      - name: Prepare Chromium for application browser checks
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
+          node_modules/.bin/playwright install --with-deps chromium
+      - env:
+          FUTRX_BROWSER_TEST: "1"
+        run: tools/marketplace check-pr "origin/$GITHUB_BASE_REF"

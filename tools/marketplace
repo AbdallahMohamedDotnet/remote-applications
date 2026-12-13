@@ -56,7 +56,7 @@ validate_catalog() {
 	(cd "$CORE/backend" && go run ./cmd/marketplace-validate "$1")
 }
 
-check_one() {
+check_one() (
 	local id=$1 dir manifest
 	dir=$(app_dir "$id")
 	manifest=$dir/application.json
@@ -79,6 +79,7 @@ check_one() {
 	[ -d "$CORE/backend" ] || die "Remote core checkout not found at $CORE"
 	local stage
 	stage=$(mktemp -d)
+	trap 'rm -rf -- "$stage"' EXIT
 	mkdir -p "$stage/applications"
 	cp -r "$dir" "$stage/applications/$id"
 	validate_catalog "$stage" || die "$id: rejected by Remote's application loader"
@@ -86,12 +87,38 @@ check_one() {
 	if [ -n "$(find "$dir" -name '*.go' -print -quit)" ]; then
 		rm -rf "$CORE/applications/$id"
 		cp -r "$dir" "$CORE/applications/$id"
-		(cd "$CORE" && go vet "./applications/$id/..." && go test "./applications/$id/...")
+		# Include the backend's own dependency checksums even if the catalog
+		# module hasn't caught up. Keep the workspace outside both modules.
+		(
+			cd "$CORE"
+			# Go compiles private-package tests alongside their source. Only
+			# relocate the mirrored files in this disposable catalog copy.
+			local app="applications/$id"
+			if [[ -d "$app/tests/backend" ]]; then
+				local test
+				while IFS= read -r -d '' test; do
+					mv -- "$test" "$app/${test#"$app/tests/"}"
+				done < <(find "$app/tests/backend" -type f -name '*_test.go' -print0)
+			fi
+			GOTOOLCHAIN=$(go env GOVERSION) go -C "$stage" work init "$PWD" "$PWD/backend"
+			export GOWORK="$stage/go.work"
+			go vet "./applications/$id/..."
+			go test "./applications/$id/..."
+		)
+	fi
+	# Keep discovering existing tests alongside the new tests/ layout
+	# while the catalog migrates one application at a time.
+	if [[ -d "$dir/tests/ui" ]]; then
+		local rules=.development/guardrails
+		if ! cmp -s "$rules/package-lock.json" "$rules/node_modules/.guardrails-lock"; then
+			npm ci --prefix "$rules" --ignore-scripts --no-audit --no-fund >&2
+			cp "$rules/package-lock.json" "$rules/node_modules/.guardrails-lock"
+		fi
 	fi
 	local tests
-	mapfile -t tests < <(find "$dir" -name '*.test.mjs' | sort)
+	mapfile -d '' -t tests < <(find "$dir" -type f -name '*.test.mjs' -print0 | sort -z)
 	((${#tests[@]} == 0)) || node --test "${tests[@]}"
-}
+)
 
 cmd_check() {
 	(($# > 0)) || set -- $(all_ids)
