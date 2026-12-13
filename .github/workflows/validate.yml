@@ -25,8 +25,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Prepare Chromium for application browser checks
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
+          node_modules/.bin/playwright install --with-deps chromium
       - name: Validate the pull request
         env:
+          FUTRX_BROWSER_TEST: "1"
           ARCHITECTURE_REPORT: ${{ runner.temp }}/architecture.json
         run: tools/marketplace check-pr "origin/$GITHUB_BASE_REF"
       - uses: actions/upload-artifact@v4

@@ -13,7 +13,12 @@ export function checkStyles(file, source, id, add) {
   walk(tree, {
     enter(node) {
       if (node.type === "Atrule") {
-        if (/^(-[a-z]+-)?keyframes$/i.test(node.name)) return walk.skip;
+        if (/^(-[a-z]+-)?keyframes$/i.test(node.name)) {
+          const key = node.prelude?.children?.first;
+          if (!prefix.test(key?.name ?? key?.value ?? ""))
+            add(file, "ui-scope", "unscoped keyframes", node.loc.start.line);
+          return walk.skip;
+        }
         if (node.name.toLowerCase() === "import")
           add(file, "ui-style", "@import", node.loc.start.line);
       }

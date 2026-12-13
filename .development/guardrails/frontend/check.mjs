@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { posix as path } from "node:path";
 import { parse } from "acorn";
 import { simple } from "acorn-walk";
-import { checkResponsibilities, role } from "./roles.mjs";
+import { checkTest, isTest, role } from "./layout.mjs";
+import { checkResponsibilities } from "./roles.mjs";
+import { checkLifecycle } from "./lifecycle.mjs";
+import { checkMarkup, checkTemplates } from "./markup.mjs";
 import { checkStyles } from "./styles.mjs";
 
 const read = (file) => readFileSync(file, "utf8");
-const isTest = (rel) => /(^|\/)tests?\/|\.(test|spec)\.m?js$/i.test(rel);
 const script = /\.m?js$/;
 
 export function checkUI(dir, id, declaration, files, add) {
@@ -35,6 +37,7 @@ export function checkUI(dir, id, declaration, files, add) {
   for (const rel of paths) {
     const file = ui + rel;
     if (rel.startsWith("vendor/")) {
+      if (isTest(rel)) add(file, "ui-test", rel);
       let parent = path.dirname(rel);
       while (parent !== "vendor" && !licenses.has(parent))
         parent = path.dirname(parent);
@@ -46,12 +49,19 @@ export function checkUI(dir, id, declaration, files, add) {
       add(file, "ui-vendor", rel);
       continue;
     }
-    if (rel.startsWith("tests/")) continue;
+    if (isTest(rel) && !script.test(rel)) {
+      add(file, "ui-test", rel);
+      continue;
+    }
     if (rel.endsWith(".css")) {
       if (!rel.startsWith("style/")) add(file, "ui-style", rel);
       checkStyles(file, read(file), id, add);
       continue;
     }
+    if (rel.endsWith(".html"))
+      checkMarkup(read(file), 1, (rule, code, line) =>
+        add(file, rule, code, line),
+      );
     if (!script.test(rel)) {
       if (
         !/^(assets\/|views\/.+\.html$|config\.json$)/.test(rel) ||
@@ -60,20 +70,14 @@ export function checkUI(dir, id, declaration, files, add) {
         add(file, "ui-layout", rel);
       continue;
     }
-    if (
-      !rel.startsWith("scripts/") ||
-      /\/(utils?|helpers?|common)(\/|\.m?js$)/i.test(rel)
-    )
-      add(file, "ui-layout", rel);
-    if (isTest(rel)) {
-      if (!rel.endsWith(".test.mjs")) add(file, "ui-test", rel);
-      continue;
-    }
+    const owner = role(rel);
+    if (!isTest(rel) && !owner) add(file, "ui-layout", rel);
     const report = (node, rule, code) =>
       add(file, rule, code, node.loc.start.line);
+    const sourceText = read(file);
     let tree;
     try {
-      tree = parse(read(file), {
+      tree = parse(sourceText, {
         sourceType: "module",
         ecmaVersion: "latest",
         locations: true,
@@ -83,8 +87,15 @@ export function checkUI(dir, id, declaration, files, add) {
       add(file, "ui-syntax", error.message, error.loc.line);
       continue;
     }
-    const owner = rel === entry ? "entry" : role(rel);
+    if (isTest(rel)) {
+      checkTest(rel, paths, tree, report);
+      continue;
+    }
     checkResponsibilities(tree, owner, report);
+    checkLifecycle(tree, sourceText, report);
+    checkTemplates(tree, report, (rule, code, line) =>
+      add(file, rule, code, line),
+    );
     const edges = [];
     graph.set(rel, edges);
     function dependency({ source }) {
@@ -111,12 +122,19 @@ export function checkUI(dir, id, declaration, files, add) {
         report(source, "ui-import", spec ?? "computed import");
         return;
       }
-      if (isTest(target)) report(source, "ui-test", target);
+      if (isTest(target)) {
+        report(source, "ui-test", target);
+        return;
+      }
+      if (role(target) === "entry") report(source, "ui-wiring", target);
+      if (owner === "api" && ["controller", "view"].includes(role(target)))
+        report(source, "ui-api", target);
       if (owner === "view" && ["api", "controller"].includes(role(target)))
         report(source, "ui-view", target);
       if (
         owner === "state" &&
-        ["api", "controller", "view"].includes(role(target))
+        (target.startsWith("vendor/") ||
+          ["api", "controller", "view"].includes(role(target)))
       )
         report(source, "ui-state", target);
       edges.push({ target, line: source.loc.start.line });

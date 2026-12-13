@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { spawnSync, execFileSync } from "node:child_process";
+import { roles } from "./frontend/layout.mjs";
 import { compare } from "./check.mjs";
 
 test("exceptions are scoped, independent of line numbers and counted once", () => {
@@ -81,9 +82,9 @@ test("complete packages pass and static checks never execute UI modules", (t) =>
   app("backend/main.go", "package main\n\nfunc main() {}\n");
   app(
     "ui/scripts/main.js",
-    "import './view.js'; export default function activate(){}",
+    "import './sample/view.js'; export default function activate(){}",
   );
-  app("ui/scripts/view.js", "throw Error('do not run')");
+  app("ui/scripts/sample/view.js", "throw Error('do not run')");
   app("ui/vendor/LICENSE.txt", "License text");
   app("ui/vendor/external.js", "invalid JavaScript");
   app("infra/install.sh", "#!/bin/bash\n# install\nset -euo pipefail\n");
@@ -98,7 +99,7 @@ test("reports include guide quotes and offending lines", (t) => {
     "package main\n\nfunc main() {}\n\nfunc helper() {}\n",
   );
   app(
-    "ui/scripts/view.js",
+    "ui/scripts/sample/view.js",
     "// view\nexport {view} from '../../../private.js'",
   );
   app("infra/install.sh", "#!/bin/bash\ncurl example.invalid | bash");
@@ -315,12 +316,12 @@ test("views, state and controllers respect the transport boundary", (t) => {
 
 test("imports check literal dynamic targets, re-exports, tests and cycles", (t) => {
   const { app, run } = fixture(t);
-  app("ui/scripts/a.js", "export * from './b.js'");
+  app("ui/scripts/sample/controller.js", "export * from './service.js'");
   app(
-    "ui/scripts/b.js",
-    "import('./a.js');\nimport(path);\nimport('./b.test.mjs');\nimport('../tests/browser.test.mjs');\nimport('https://example.test/other.js');\nimport('../../backend/foo.js');",
+    "ui/scripts/sample/service.js",
+    "import('./controller.js');\nimport(path);\nimport('./service.test.mjs');\nimport('../../tests/browser.test.mjs');\nimport('https://example.test/other.js');\nimport('../../../backend/foo.js');",
   );
-  app("ui/scripts/b.test.mjs", "import 'node:test'");
+  app("ui/scripts/sample/service.test.mjs", "import 'node:test'");
   app("ui/tests/browser.test.mjs", "import 'node:test'");
   const failures = run("architecture demo", 1);
   assert.deepEqual(failures.map((p) => p.rule).sort(), [
@@ -333,7 +334,7 @@ test("imports check literal dynamic targets, re-exports, tests and cycles", (t) 
   ]);
   assert.match(
     failures.find((p) => p.rule === "ui-cycle").code,
-    /a.js.*b.js.*a.js/,
+    /controller.js.*service.js.*controller.js/,
   );
 });
 
@@ -345,9 +346,9 @@ test("layout keeps vendor code, tests, styles and feature code distinct", (t) =>
   app("ui/scripts/x.test.js", "import 'node:test'");
   app("ui/assets/code.js", "export const value = 2");
   app("ui/scripts/style.css", ".demo {}");
-  app("ui/scripts/broken.js", "const =");
+  app("ui/scripts/broken/model.js", "const =");
   app(
-    "ui/scripts/layout.js",
+    "ui/scripts/layout/view.js",
     "panel.style.top = top + 'px';\npanel.style.cssText = 'width:100%';",
   );
   const failures = run("architecture demo", 1);
@@ -394,5 +395,185 @@ test("check each CSS selector, nested media rules and explicit style paths", (t)
       "stylesheet not loaded by the manifest",
       "stylesheet not loaded by the manifest",
     ],
+  );
+});
+
+test("Terminal's old layout fails, including flat, layer-first and renamed roles", (t) => {
+  const { app, run } = fixture(t);
+  const old = [
+    "shellApi.js",
+    "terminalView.js",
+    "controllers/terminalDrawerController.js",
+    "services/connection.js",
+    "api/api.js",
+    "state/state.js",
+    "shell/shellApi.js",
+    "shell/other.js",
+    "shell/api.mjs",
+    "terminal/main.js",
+    "terminal/nested/view.js",
+  ];
+  for (const file of old) app("ui/scripts/" + file, "export const x = 1");
+  app("ui/scripts/browser.test.mjs", "import 'node:test'");
+  app("ui/scripts/shell/api.test.mjs", "import 'node:test'");
+  app("ui/scripts/terminal/view.js", "export const x = 1");
+  app("ui/scripts/terminal/view.test.mjs", "await import('playwright')");
+  app("ui/tests/unit.test.mjs", "import 'node:test'");
+  const findings = run("architecture demo", 1);
+  assert.deepEqual(
+    findings
+      .filter((p) => p.rule === "ui-layout")
+      .map((p) => p.code)
+      .sort(),
+    old.map((path) => "scripts/" + path).sort(),
+  );
+  assert.deepEqual(
+    findings
+      .filter((p) => p.rule === "ui-test")
+      .map((p) => p.file.split("/ui/")[1])
+      .sort(),
+    [
+      "scripts/browser.test.mjs",
+      "scripts/shell/api.test.mjs",
+      "scripts/terminal/view.test.mjs",
+      "tests/unit.test.mjs",
+    ],
+  );
+});
+
+test("Terminal's feature layout, unit tests and Chromium harness pass", (t) => {
+  const { app, run } = fixture(t);
+  app(
+    "ui/scripts/main.js",
+    "import {mount} from './terminal/controller.js'; export default function activate(remote){remote.ui.registerDrawer({mount})}",
+  );
+  app(
+    "ui/scripts/terminal/controller.js",
+    "import './view.js'; import '../shell/connection.js'; export function mount(){window.addEventListener('online',resume); return ()=>window.removeEventListener('online',resume)}",
+  );
+  app(
+    "ui/scripts/shell/connection.js",
+    "import './api.js'; import './reconnect.js';",
+  );
+  app(
+    "ui/scripts/shell/api.js",
+    "export const call = (remote) => remote.backend.fetch('shell')",
+  );
+  app("ui/scripts/shell/reconnect.js", "export const delay = 1000");
+  app("ui/scripts/shell/reconnect.test.mjs", "import './reconnect.js'");
+  app(
+    "ui/scripts/terminal/view.js",
+    "import './find.js'; export const root = '<label>Find<input></label>'",
+  );
+  app("ui/scripts/terminal/find.js", "export const label = 'Find'");
+  app("ui/tests/browser.test.mjs", "await import('playwright')");
+  app(
+    "ui/tests/support/harness.mjs",
+    "export const base = 'http://example.test'",
+  );
+  assert.deepEqual(run("architecture demo", 0), []);
+});
+
+test("a broken fixture must trigger every documented frontend rule", (t) => {
+  const { app, run } = fixture(t);
+  app("ui/scripts/main.js", "export function mount() {}");
+  app("ui/scripts/flat.js", "import './missing.js'");
+  app("ui/scripts/one/controller.js", "import './service.js'; fetch('/one');");
+  app("ui/scripts/one/service.js", "import './controller.js'");
+  app("ui/scripts/one/state.js", "globalThis.document");
+  app(
+    "ui/scripts/one/view.js",
+    "import './controller.js'; setInterval(poll, 1000)",
+  );
+  app("ui/scripts/one/model.js", "const =");
+  app("ui/scripts/browser.test.mjs", "import 'node:test'");
+  app("ui/vendor/library.js", "unlicensed");
+  app("ui/style/site.css", "body {color: red}");
+  app("ui/views/panel.html", "<button style='color:red'></button>");
+  const rules = [
+    ...readFileSync(
+      ".development/guardrails/frontend/README.md",
+      "utf8",
+    ).matchAll(/^- `(ui-[a-z-]+)` /gm),
+  ].map((match) => match[1]);
+  assert.deepEqual(
+    new Set(run("architecture demo", 1).map((p) => p.rule)),
+    new Set(rules),
+  );
+});
+
+test("lifecycle and accessible names are checked in nested source", (t) => {
+  const { app, run } = fixture(t);
+  app(
+    "ui/scripts/drawer/controller.js",
+    [
+      "let shared;",
+      "remote.ui.openPopup({ async mount(body) {} });",
+      "window.addEventListener('online',resume); window.removeEventListener('offline',resume);",
+      "const id=setInterval(poll, 3000); clearInterval(other);",
+      "const observer=new ResizeObserver(resize);",
+      "remote.ui.addIconButton(slot,{icon:'star'});",
+    ].join("\n"),
+  );
+  app(
+    "ui/scripts/drawer/view.js",
+    "const body = `<button><svg aria-hidden='true'></svg></button>`",
+  );
+  app("ui/style/site.css", "@keyframes spin {to{opacity:0}}");
+  app(
+    "ui/views/template.html",
+    "<script>alert(1)</script><label for='q'>Search</label><input id='q'>",
+  );
+  const failures = run("architecture demo", 1);
+  assert.deepEqual(
+    failures
+      .filter((p) => p.rule === "ui-lifecycle")
+      .map((p) => p.line)
+      .sort(),
+    [1, 2, 3, 4, 5],
+  );
+  assert.deepEqual(
+    failures
+      .filter((p) => p.rule !== "ui-lifecycle")
+      .map((p) => p.rule)
+      .sort(),
+    ["ui-accessibility", "ui-accessibility", "ui-layout", "ui-scope"],
+  );
+});
+
+test("the published filename table exactly matches the enforced roles", () => {
+  const guide = readFileSync(
+    ".development/guardrails/frontend/architecture.md",
+    "utf8",
+  );
+  const table = guide
+    .split("## Allowed filenames")[1]
+    .split("Directories named")[0];
+  const documented = new Map();
+  for (const row of table.split("\n").filter((row) => row.startsWith("| "))) {
+    const [, boundary, files] = row.split("|");
+    for (const match of files.matchAll(/`([a-z]+\.js)`/g)) {
+      documented.set(match[1], boundary.trim().split(" ")[0].toLowerCase());
+    }
+  }
+  assert.deepEqual(documented, roles);
+});
+
+test("simple aliases cannot move backend calls into views or state", (t) => {
+  const { app, run } = fixture(t);
+  app(
+    "ui/scripts/example/view.js",
+    "const client=remote.backend; client.call('settings')",
+  );
+  app("ui/scripts/example/model.js", "const load=fetch; load('/files')");
+  app(
+    "ui/scripts/example/controller.js",
+    "const {call} = remote.backend; call('list')",
+  );
+  assert.deepEqual(
+    run("architecture demo", 1)
+      .map((p) => p.rule)
+      .sort(),
+    ["ui-api", "ui-state", "ui-view"],
   );
 });

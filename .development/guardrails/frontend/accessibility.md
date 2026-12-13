@@ -1,5 +1,10 @@
 # Accessibility review
 
+The checker examines static HTML, markup in JavaScript strings and templates,
+and inline options passed to `addIconButton`. It flags missing names on common
+controls. It cannot determine the computed accessible name after rendering
+or verify keyboard behavior. Exercise the following in the host.
+
 - Prefer native buttons, labels, inputs and forms. Give icon-only actions an
   accessible name and hide decorative icons from assistive technology.
 - Tab through every action in both directions. Keep a visible focus indicator.

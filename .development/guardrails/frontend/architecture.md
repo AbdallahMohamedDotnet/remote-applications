@@ -2,9 +2,12 @@
 
 The host loads one entry per application. Keep registration in
 `ui/scripts/main.js` and give each feature ownership of its interactions.
-For a small feature, start with one named module. When several modules change
-together, keep them in a feature folder. Create files only for work the feature
-does.
+Every production module except the entry must use
+`ui/scripts/<feature>/<role>.js`, even when the feature has only one file.
+Name the feature in lowercase kebab case for the capability it provides.
+Use `shell/api.js` and `terminal/view.js` instead of `shellApi.js`,
+`terminalView.js` or `api/shell.js`. The scripts root contains only
+`main.js` and optionally `main.test.mjs`.
 
 ```text
 ui/
@@ -40,13 +43,29 @@ binds the installed instance once per popup. The view passes the edited string
 to the controller, which validates it and calls the settings API. The API
 owns the POST body. The view never needs an instance of the backend client.
 
+## Allowed filenames
+
+The table is exhaustive. Choose the files a feature actually needs.
+Every filename belongs to one dependency boundary. Adding a filename requires
+changing the [checker](layout.mjs), this table and the regression tests together.
+
+| Boundary | Exact filenames |
+| --- | --- |
+| API | `api.js` |
+| Controller | `controller.js`, `connection.js`, `service.js` |
+| View and browser adapters | `view.js`, `find.js`, `input.js`, `visibility.js`, `window.js`, `urls.js` |
+| State and pure operations | `state.js`, `validation.js`, `model.js`, `format.js`, `config.js`, `path.js`, `reconnect.js` |
+
+Directories named for layers or generic helpers such as `controllers/`,
+`services/`, `api/`, `presentation/`, `state/` and `utils/` fail the layout
+check. See the [Terminal implementation](../../../applications/t/terminal/ui/scripts/)
+for the separation between shell transport, drawer UI and workspace paths.
+
 ## Dependency checks
 
-- The checker recognizes `api.js`, `view.js`, `state.js`, `validation.js` and
-  `controller.js`, including .mjs modules. Existing single-feature apps can
-  also use descriptive names such as `historyApi.js`, `historyView.js`,
-  `fileBrowserState.js` and `historyDrawerController.js`, or corresponding
-  directories `api/`, `presentation/`, `state/` and `controllers/`.
+- Only main.js exports the activation function. No application module imports
+  the entry. Unit tests may import the entry to exercise registration.
+- API modules cannot render the DOM or import views and controllers.
 - Keep direct fetch, socket and Remote backend operations in API modules.
   Views cannot import APIs or controllers. State and validation cannot depend
   on any of those or the DOM. Inject plain data and callbacks.

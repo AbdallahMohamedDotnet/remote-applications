@@ -1,8 +1,17 @@
 # Testing a UI feature
 
-Keep unit tests beside their owners as `*.test.mjs`. Use Node's test runner
-and inject the smallest required slice of the public extension API. Keep
-browser harnesses and integration fixtures in `ui/tests/`.
+A unit test must match a sibling source file. For example, put
+`shell/api.test.mjs` beside `shell/api.js`. The entry test belongs at
+`ui/scripts/main.test.mjs`. Use Node's test runner and inject the smallest
+required slice of the public extension API.
+
+Browser tests belong at `ui/tests/browser.test.mjs` or
+`ui/tests/<feature>.browser.test.mjs`. Keep harness modules at
+`ui/tests/support/<name>.mjs`. Importing Playwright or Puppeteer from a unit
+test fails the architecture check. The PR and release workflows install
+Chromium and enable browser tests for applications they validate.
+Terminal's browser test gets its server URL from the Go test harness. The
+standalone Node pass skips that same file because it has no server URL.
 
 From the marketplace root, run these checks for Code Server.
 
@@ -24,7 +33,7 @@ The [browser test](../../../applications/c/code-server/ui/tests/browser.test.mjs
 loads the manifest's entry and stylesheet in Chromium, supplies a simulated
 Remote host and controls when backend calls finish. It checks keyboard saves,
 validation, retries, delayed replies after close, both themes and a narrow
-viewport. Without the flag the browser test is skipped.
+viewport. Without the flag the local browser test is skipped.
 
 For real installation testing follow the [QA guide](../../qa/README.md).
 Verify the running instance's settings and editor links, switch projects and

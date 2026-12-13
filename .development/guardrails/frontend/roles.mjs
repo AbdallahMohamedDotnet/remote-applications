@@ -1,23 +1,5 @@
 import { simple } from "acorn-walk";
 
-export function role(path) {
-  const name = path
-    .split("/")
-    .pop()
-    .replace(/\.m?js$/, "");
-  if (/^(api|.*Api)$/.test(name) || path.includes("/api/")) return "api";
-  if (/^(view|.*View)$/.test(name) || path.includes("/presentation/"))
-    return "view";
-  if (/^(state|validation|.*State)$/.test(name) || path.includes("/state/"))
-    return "state";
-  if (
-    /^(controller|.*Controller)$/.test(name) ||
-    path.includes("/controllers/")
-  )
-    return "controller";
-  return "feature";
-}
-
 function checkEntry(tree, report) {
   let count = 0;
   for (const item of tree.body) {
@@ -32,6 +14,7 @@ function checkEntry(tree, report) {
     if (
       node.type === "FunctionDeclaration" &&
       node.id?.name === "activate" &&
+      !node.generator &&
       ["ExportDefaultDeclaration", "ExportNamedDeclaration"].includes(item.type)
     ) {
       count++;
@@ -66,6 +49,41 @@ export function checkResponsibilities(tree, owner, report) {
   const restricted = { entry: "ui-wiring", view: "ui-view", state: "ui-state" }[
     owner
   ];
+  for (const item of tree.body) {
+    const declaration = item.declaration ?? item;
+    if (
+      declaration.type === "VariableDeclaration" &&
+      declaration.kind !== "const" &&
+      owner !== "entry"
+    )
+      report(item, "ui-lifecycle", "mutable module state");
+    if (
+      owner !== "entry" &&
+      ["ExportNamedDeclaration", "ExportDefaultDeclaration"].includes(
+        item.type,
+      ) &&
+      (declaration.id?.name === "activate" ||
+        declaration.declarations?.some((d) => d.id.name === "activate") ||
+        item.specifiers?.some((spec) => spec.exported.name === "activate"))
+    )
+      report(item, "ui-entry", "activate outside main.js");
+  }
+  const browserGlobals = [
+    "document",
+    "window",
+    "navigator",
+    "localStorage",
+    "sessionStorage",
+    "location",
+  ];
+  const network = new Set([
+    "fetch",
+    "WebSocket",
+    "EventSource",
+    "XMLHttpRequest",
+  ]);
+  const backendNames = new Set(["backend"]);
+  const operations = new Set(["call", "describe", "url", "fetch"]);
   function checkRequest(node) {
     const callee = node.callee;
     const method = name(callee);
@@ -77,16 +95,37 @@ export function checkResponsibilities(tree, owner, report) {
     )
       report(node, "ui-style", "inline style");
     if (
-      ["fetch", "WebSocket", "EventSource", "XMLHttpRequest"].includes(
-        method,
-      ) ||
-      (["call", "describe", "url"].includes(method) &&
-        name(callee.object) === "backend")
+      network.has(method) ||
+      (operations.has(method) && backendNames.has(name(callee.object)))
     ) {
       if (owner !== "api") report(node, restricted ?? "ui-api", method);
     }
   }
   simple(tree, {
+    VariableDeclarator({ id, init }) {
+      if (owner === "api" || !init) return;
+      const source = name(init);
+      if (id.type === "Identifier") {
+        if (backendNames.has(source)) backendNames.add(id.name);
+        if (
+          network.has(source) ||
+          (operations.has(source) && backendNames.has(name(init.object)))
+        )
+          report(init, restricted ?? "ui-api", source);
+      }
+      if (id.type === "ObjectPattern") {
+        for (const property of id.properties) {
+          const key = property.key?.name ?? property.key?.value;
+          if (key === "backend" && property.value.name)
+            backendNames.add(property.value.name);
+          if (
+            network.has(key) ||
+            (backendNames.has(source) && operations.has(key))
+          )
+            report(property, restricted ?? "ui-api", key);
+        }
+      }
+    },
     CallExpression: checkRequest,
     NewExpression: checkRequest,
     AssignmentExpression(node) {
@@ -98,35 +137,37 @@ export function checkResponsibilities(tree, owner, report) {
         report(node, "ui-style", "inline style");
     },
     Identifier(node) {
-      if (
-        owner === "state" &&
-        [
-          "document",
-          "window",
-          "navigator",
-          "localStorage",
-          "sessionStorage",
-        ].includes(node.name)
-      )
+      if (owner === "state" && browserGlobals.includes(node.name))
         report(node, "ui-state", node.name);
-      if (owner === "entry" && node.name === "document")
-        report(node, "ui-wiring", "document");
+      if (["entry", "api"].includes(owner) && node.name === "document")
+        report(node, restricted ?? "ui-api", "document");
     },
     MemberExpression(node) {
       const key = name(node);
       if (
-        (owner === "entry" || owner === "state") &&
+        owner === "state" &&
+        name(node.object) === "globalThis" &&
+        browserGlobals.includes(key)
+      )
+        report(node, "ui-state", key);
+      if (
+        ["entry", "state", "api"].includes(owner) &&
         name(node.object) !== "document" &&
         [
           "innerHTML",
           "textContent",
+          "append",
+          "prepend",
           "appendChild",
+          "querySelectorAll",
+          "insertAdjacentHTML",
+          "createElementNS",
           "replaceChildren",
           "querySelector",
           "createElement",
         ].includes(key)
       )
-        report(node, restricted, key);
+        report(node, restricted ?? "ui-api", key);
     },
   });
 }

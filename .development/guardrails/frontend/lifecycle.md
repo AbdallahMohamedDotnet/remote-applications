@@ -5,6 +5,13 @@ many times, including in another project. Read the current context on each
 mount and keep mutable state local to that mount. Keep visibility predicates
 cheap and synchronous.
 
+The static check rejects top-level `let` and `var`, async mount properties
+and missing cleanup pairs. Keep timer and observer handles in named variables
+or properties. Match `clearInterval`, `clearTimeout` and `disconnect` to that
+handle in the same file. Pair global window and document listeners by target,
+event and callback or use an abort signal. A matching call alone cannot prove
+that a particular close or failure path runs it. Check those paths in tests.
+
 1. Mount synchronously and return cleanup immediately. Start asynchronous work
    inside the mount so the host can close the surface before the first reply.
 2. Disable actions until data is ready and prevent duplicate submissions.
@@ -18,5 +25,5 @@ cheap and synchronous.
    that no old reply overwrites a new project or a newer edit.
 
 See the [Code Server controller](../../../applications/c/code-server/ui/scripts/settings/controller.js)
-for one request at a time and the [Git History drawer](../../../applications/g/git-history/ui/scripts/controllers/historyDrawerController.js)
+for one request at a time and the [Git History drawer](../../../applications/g/git-history/ui/scripts/history/controller.js)
 for cleanup of a session, watcher and view.
