@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ClipboardInput, applePlatform, shortcutFor } from '../scripts/clipboardInput.js';
+import { ClipboardInput, applePlatform, shortcutFor } from './input.js';
 
 // Just enough DOM for the clipboard's hidden field.
 const element = (tagName) => ({

@@ -1,7 +1,7 @@
-import { socketUrl, InstructionsApi } from "./socketApi.js";
-import settings from "../config.json" with { type: "json" };
-import { BrowserView } from "./browserView.js";
-import { InstructionsPanel } from "./instructionsPanel.js";
+import { socketUrl, InstructionsApi } from "../socket/api.js";
+import settings from "../../config.json" with { type: "json" };
+import { BrowserView } from "./view.js";
+import { InstructionsPanel } from "../instructions/view.js";
 
 const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' +
   '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';

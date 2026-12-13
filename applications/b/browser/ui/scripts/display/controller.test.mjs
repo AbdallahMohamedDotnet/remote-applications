@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import activate from '../scripts/main.js';
-import { socketUrl } from '../scripts/socketApi.js';
+import activate from '../main.js';
+import { socketUrl } from '../socket/api.js';
 
 const SETTINGS = 'project.settings.panel';
 

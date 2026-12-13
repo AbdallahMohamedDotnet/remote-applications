@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import settings from '../config.json' with { type: 'json' };
-import activate from '../scripts/main.js';
+import activate from './main.js';
 
 test('config.json has every setting the drawer reads, with the right type', () => {
   const expected = {

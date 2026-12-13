@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { InstructionsApi } from '../scripts/socketApi.js';
+import { InstructionsApi } from './api.js';
 
 // service returns a WebSocket class that answers like Browser's /instructions:
 // replies[0] on connecting, then one reply for each message sent.

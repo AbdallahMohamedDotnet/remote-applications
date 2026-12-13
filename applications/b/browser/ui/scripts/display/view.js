@@ -2,12 +2,12 @@
 // noVNC. Everything on screen is Chrome's own window, and a person's input
 // reaches it as real keyboard and mouse events. On a phone, a swipe scrolls,
 // a tap clicks and the keyboard button opens the on-screen keyboard. Copy and
-// paste reach this device's clipboard on any device (clipboardInput.js).
+// paste reach this device's clipboard on any device (clipboard/input.js).
 
-import settings from "../config.json" with { type: "json" };
-import { ClipboardInput } from "./clipboardInput.js";
-import { KeyboardInput } from "./keyboardInput.js";
-import { TouchInput } from "./touchInput.js";
+import settings from "../../config.json" with { type: "json" };
+import { ClipboardInput } from "../clipboard/input.js";
+import { KeyboardInput } from "../keyboard/input.js";
+import { TouchInput } from "../touch/input.js";
 
 const KEYBOARD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>';
 const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
@@ -91,7 +91,7 @@ export class BrowserView {
     this.#status(this.#failures ? "Reconnecting" : "Connecting", false);
     try {
       // Loaded on first use, so Remote's page does not carry noVNC until then.
-      const [{ default: RFB }, url] = await Promise.all([import("../vendor/novnc/rfb.js"), this.#url()]);
+      const [{ default: RFB }, url] = await Promise.all([import("../../vendor/novnc/rfb.js"), this.#url()]);
       if (this.#disposed || !this.#visible) return;
       const rfb = new RFB(this.#screen, url, { shared: true });
       // display.resizeToDrawer: the display takes this drawer's size, for

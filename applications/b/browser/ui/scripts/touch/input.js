@@ -4,7 +4,7 @@
 // they reach noVNC's canvas, and passed on as the wheel and mouse events noVNC
 // already understands.
 
-import settings from "../config.json" with { type: "json" };
+import settings from "../../config.json" with { type: "json" };
 
 // touch.wheelStepPixels is how far Chrome scrolls per wheel step. noVNC sends
 // one step per 50 pixels of wheel delta, so this keeps the page moving with

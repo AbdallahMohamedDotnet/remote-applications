@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keysymFor, textChange } from '../scripts/keyboardInput.js';
+import { keysymFor, textChange } from './input.js';
 
 test('typing, deleting and autocorrect become the right edits', () => {
   assert.deepEqual(textChange('___', '___a'), { removed: 0, added: ['a'] });
