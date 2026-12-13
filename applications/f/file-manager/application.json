@@ -3,7 +3,7 @@
   "name": "File Manager",
   "description": "Browse, search, and download files from a project workspace.",
   "category": "development",
-  "version": "6",
+  "version": "1.0.0",
   "icon": "folder",
   "scopes": ["project", "global"],
   "preinstall": "infra/preinstall.sh",
