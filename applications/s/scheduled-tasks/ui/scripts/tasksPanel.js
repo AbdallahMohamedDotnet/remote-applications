@@ -1,3 +1,4 @@
+import { createTasksApi } from "./tasksApi.js";
 import { ACTION_ICONS } from "./config.js";
 import { actionIcon, friendlyError, isArchived, renderTask, renderEmpty, renderSkeleton } from "./taskView.js";
 import { showDeleteConfirmation } from "./deleteConfirmation.js";
@@ -16,7 +17,7 @@ export function openTasks(remote, context, anchor, onClose = () => {}) {
       let showArchived = false;
       let renderedSnapshot;
       let pendingDelete = false;
-      const target = { projectId: context.projectId };
+      const api = createTasksApi(remote.backend, context);
       const status = document.createElement("p");
       status.setAttribute("role", "status");
       const list = document.createElement("div");
@@ -54,9 +55,7 @@ export function openTasks(remote, context, anchor, onClose = () => {}) {
           button.disabled = true;
           feedback.textContent = "";
           try {
-            await remote.backend.call(`tasks/${encodeURIComponent(task.id)}${suffix}`, {
-              ...target, method, ...(data ? { body: data } : {}),
-            });
+            await api.change(task.id, method, suffix, data);
             if (method === "DELETE") pendingDelete = false;
             await load();
           } catch (error) { if (!closed) feedback.textContent = friendlyError(error); }
@@ -90,10 +89,7 @@ export function openTasks(remote, context, anchor, onClose = () => {}) {
           }
         }
         try {
-          const allTasks = await remote.backend.call("tasks", {
-            ...target,
-            query: { chatId: context.chatId },
-          });
+          const allTasks = await api.list();
           if (closed) return;
           allTasks.sort((a, b) => a.id.localeCompare(b.id));
           const snapshot = JSON.stringify([showArchived, allTasks]);

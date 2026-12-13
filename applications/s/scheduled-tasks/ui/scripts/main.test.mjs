@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import activate, { installed } from './main.js';
+import activate from './main.js';
+import { installed } from './taskTrigger.js';
 import { openTasks } from './tasksPanel.js';
 import { taskState, scheduleSummary, friendlyError, readableTime, isArchived } from './taskView.js';
 
