@@ -1,6 +1,6 @@
-import { createHelloApi } from "./helloApi.js";
-import { mountContainerPanel } from "./containerPanel.js";
-import { mountServicePanel } from "./servicePanel.js";
+import { createHelloApi } from "./api.js";
+import { mountContainerPanel } from "../container/view.js";
+import { mountServicePanel } from "../service-status/view.js";
 
 export const WAVE_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +

@@ -8,8 +8,8 @@
 import {
   mountSettingsShowcase,
   openFrontendExplorer,
-} from "./showcaseExplorer.js";
-import { createUploadTracker } from "./uploadTracker.js";
+} from "../explorer/controller.js";
+import { createUploadTracker } from "../uploads/state.js";
 
 const SPARK_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +

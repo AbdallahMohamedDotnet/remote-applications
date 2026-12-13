@@ -1,8 +1,8 @@
-import { createHelloApi } from "./helloApi.js";
+import { createHelloApi } from "../greetings/api.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { mountServicePanel, portSummary } from "./servicePanel.js";
+import { mountServicePanel, portSummary } from "./view.js";
 
 test("describes the host-to-container port mapping", () => {
   assert.equal(

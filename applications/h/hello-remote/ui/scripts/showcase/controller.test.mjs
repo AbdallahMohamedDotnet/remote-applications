@@ -6,9 +6,9 @@ import {
   contextSummary,
   installSummary,
   uploadSummary,
-} from "./showcaseExplorer.js";
-import { activateFrontendShowcase } from "./showcase.js";
-import { createUploadTracker } from "./uploadTracker.js";
+} from "../explorer/controller.js";
+import { activateFrontendShowcase } from "./controller.js";
+import { createUploadTracker } from "../uploads/state.js";
 
 test("registers a control in every frontend extension slot", () => {
   const iconSlots = [];

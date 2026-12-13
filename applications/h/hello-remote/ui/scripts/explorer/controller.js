@@ -1,4 +1,4 @@
-import { createHelloApi } from "./helloApi.js";
+import { createHelloApi } from "../greetings/api.js";
 
 // Presentation and interaction for the frontend capability explorer. The
 // showcase composition module decides where this UI appears; this module owns

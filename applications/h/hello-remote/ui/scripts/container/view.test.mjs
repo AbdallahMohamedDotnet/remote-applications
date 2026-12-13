@@ -1,4 +1,4 @@
-import { createHelloApi } from "./helloApi.js";
+import { createHelloApi } from "../greetings/api.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -6,7 +6,7 @@ import {
   formatBytes,
   formatDuration,
   mountContainerPanel,
-} from "./containerPanel.js";
+} from "./view.js";
 
 test("formats container memory in GiB", () => {
   assert.equal(formatBytes(8 * 1024 ** 3), "8.0 GiB");

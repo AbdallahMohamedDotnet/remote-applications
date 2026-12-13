@@ -6,8 +6,8 @@
 // backend. The host wires backend/internal/hello to the publishers in
 // backend/internal/events.
 
-import { renderPanel, sayHello, WAVE_ICON } from "./greetings.js";
-import { activateFrontendShowcase } from "./showcase.js";
+import { renderPanel, sayHello, WAVE_ICON } from "./greetings/controller.js";
+import { activateFrontendShowcase } from "./showcase/controller.js";
 
 export default function activate(remote) {
   activateFrontendShowcase(remote);

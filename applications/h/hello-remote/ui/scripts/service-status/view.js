@@ -1,4 +1,4 @@
-import { mountInspectionRefresh } from "./inspectionRefresh.js";
+import { mountInspectionRefresh } from "../inspection/view.js";
 
 export function mountServicePanel(host, load, isDisposed) {
   const refresh = host.querySelector("[data-service-refresh]");
