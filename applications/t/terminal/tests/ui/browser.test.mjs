@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-// Run through backend/api's TestTerminalBrowser, which serves ui/ and the
+// Run through tests/backend/internal/terminal's TestTerminalBrowser, which serves ui/ and the
 // backend routes with a local shell.
 const base = process.env.FUTRX_TERMINAL_URL;
 
 const HARNESS = `<!doctype html>
 <html><head>
-<link rel="stylesheet" href="/ui/style/xterm.css">
+<link rel="stylesheet" href="/ui/vendor/xterm.css">
 <link rel="stylesheet" href="/ui/style/terminal.css">
 </head><body style="margin:0;background:#141519">
 <div id="drawer" style="width:560px;height:420px"></div>

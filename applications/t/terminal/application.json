@@ -3,7 +3,7 @@
   "name": "Terminal",
   "description": "A shell in the project container, docked beside the chat.",
   "category": "development",
-  "version": "4",
+  "version": "1.0.0",
   "icon": "terminal",
   "scopes": ["project", "global"],
   "globallyInstalledInsideContainers": true,
@@ -20,6 +20,6 @@
   },
   "ui": {
     "entry": "scripts/main.js",
-    "styles": ["style/xterm.css", "style/terminal.css"]
+    "styles": ["vendor/xterm.css", "style/terminal.css"]
   }
 }

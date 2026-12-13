@@ -27,11 +27,13 @@ application backend.
 ```text
 backend/
   main.go          composition: one bridge per installation
-  api/             routes, relayed to the container unchanged
-  containerio/     bridge lifecycle; process.go owns JSON lines and pending calls
-  config/          the container command path and call timeout
+  internal/
+    terminal/      routes, relayed to the container unchanged
+    containerio/   bridge lifecycle; process.go owns JSON lines and pending calls
+    config/        the container command path and call timeout
   container/
-    cmd/remote-terminal/  `serve` and `bridge`
+    cmd/remote-terminal/  executable entry point
+    internal/cli/         `serve` and `bridge`
     internal/config/      container defaults and resource limits
     internal/sessions/    registry and reaping; session.go owns each shell and replay
     internal/server/      request handlers; socket.go owns Unix socket setup
@@ -39,15 +41,21 @@ backend/
     internal/shell/       bash -l, its environment and starting directory
 ui/
   scripts/main.js                 drawer registration and dependency composition
-  scripts/controllers/           drawer lifecycle, header and connection bindings
-  scripts/terminalView.js         xterm.js, deferred creation, sizing and visibility
-  scripts/terminalFind.js         find controls and search-addon bindings
-  scripts/config/                drawer labels, theme and search options
-  scripts/connection.js           attach, read loop, input batching, reconnect
-  scripts/shellApi.js             backend routes
-  scripts/reconnect.js            retry policy
-  style/                         xterm.css and the drawer's scoped styles
-  vendor/                        xterm.js and its add-ons
+  scripts/drawer/config.js        drawer labels and icons
+  scripts/shell/api.js            backend routes
+  scripts/shell/connection.js     attach, read loop, input batching, reconnect
+  scripts/shell/reconnect.js      retry policy
+  scripts/terminal/config.js      theme and search options
+  scripts/terminal/controller.js  drawer lifecycle, header and connection bindings
+  scripts/terminal/find.js        find controls and search-addon bindings
+  scripts/terminal/view.js        xterm.js, deferred creation, sizing and visibility
+  scripts/workspace/path.js       workspace location
+  style/                         the drawer's scoped styles
+  vendor/                        xterm.js, its stylesheet and add-ons
+tests/
+  backend/                       host and container tests
+  ui/scripts/                    Node unit tests
+  ui/browser.test.mjs            Chromium test run by the Go harness
 ```
 
 ## How the shell is reached
@@ -130,11 +138,16 @@ fail, the drawer retries, and the backend starts another bridge.
 
 ## Develop
 
+Run from the marketplace root after [local setup](../../../.development/setup/README.md).
+
 ```bash
-go test ./applications/terminal/...
-node --test applications/terminal/ui/scripts/*.test.mjs
-FUTRX_BROWSER_TEST=1 go test -count=1 ./applications/terminal/backend/api/ -run TestTerminalBrowser -v
+tools/marketplace check terminal
+FUTRX_BROWSER_TEST=1 tools/marketplace check terminal
 ```
+
+The second command enables TestTerminalBrowser in
+`tests/backend/internal/terminal/browser_test.go`. The Go harness supplies the URL
+that the standalone Node runner skips.
 
 The Go tests start real shells in pseudo-terminals, so they need Linux. The
 backend tests build the container command and run it locally as both service
@@ -146,7 +159,7 @@ needs a live Remote/LXD installation.
 
 `ui/vendor/` holds unmodified ESM builds of `@xterm/xterm` 6.0.0,
 `@xterm/addon-fit` 0.11.0 and `@xterm/addon-search` 0.16.0 under their MIT
-license (`ui/vendor/LICENSE`), with xterm's stylesheet at `ui/style/xterm.css`.
+license (`ui/vendor/LICENSE`), with xterm's stylesheet at `ui/vendor/xterm.css`.
 To update them, copy `lib/*.mjs` and `css/xterm.css` from the npm packages and
 bump `version` in `application.json`.
 

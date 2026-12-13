@@ -1,9 +1,9 @@
-import { createShellConnection } from "./connection.js";
-import { createShellApi } from "./shellApi.js";
-import { createTerminalView } from "./terminalView.js";
-import { workspaceLocation } from "./workspacePath.js";
-import { ICON } from "./config/drawer.js";
-import { mountTerminal } from "./controllers/terminalDrawerController.js";
+import { createShellConnection } from "./shell/connection.js";
+import { createShellApi } from "./shell/api.js";
+import { createTerminalView } from "./terminal/view.js";
+import { workspaceLocation } from "./workspace/path.js";
+import { ICON } from "./drawer/config.js";
+import { mountTerminal } from "./terminal/controller.js";
 
 export default function activate(remote) {
   // Remote builds without drawers predate this application's only surface.

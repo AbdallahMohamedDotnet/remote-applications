@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { afterFailure, retryDelayMs } from "./reconnect.js";
+import { afterFailure, retryDelayMs } from "../../../../ui/scripts/shell/reconnect.js";
 
 test("a lost connection is retried while the pane is visible", () => {
   assert.equal(afterFailure({ visible: true }), "retry");
