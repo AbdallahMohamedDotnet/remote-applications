@@ -1,6 +1,6 @@
 /* File Manager renders inside Remote's page, so every rule is scoped to its
    drawer and colours come from Remote's own theme tokens. */
-.remote-files {
+.remote-file-manager {
   --pad-x: 16px;
   --list-pad-x: 12px;
   display: flex;
@@ -17,31 +17,31 @@
 }
 /* Remote pads its panes less below its `md` breakpoint. */
 @media (max-width: 767px) {
-  .remote-files {
+  .remote-file-manager {
     --pad-x: 12px;
     --list-pad-x: 8px;
   }
 }
-.remote-files *,
-.remote-files *::before,
-.remote-files *::after {
+.remote-file-manager *,
+.remote-file-manager *::before,
+.remote-file-manager *::after {
   box-sizing: border-box;
 }
-.remote-files ::selection {
+.remote-file-manager ::selection {
   background: var(--selection-bg);
 }
-.remote-files button,
-.remote-files input {
+.remote-file-manager button,
+.remote-file-manager input {
   font: inherit;
   letter-spacing: 0;
   color: inherit;
 }
-.remote-files :focus-visible {
+.remote-file-manager :focus-visible {
   outline: 2px solid rgb(var(--accent-blue) / 0.75);
   outline-offset: 1px;
   border-radius: 0.375rem;
 }
-.remote-files svg {
+.remote-file-manager svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -49,22 +49,22 @@
   stroke-linejoin: round;
   flex: none;
 }
-.remote-files ul {
+.remote-file-manager ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 /* Search */
-.remote-files .search-bar {
+.remote-file-manager .search-bar {
   flex: none;
   padding: 8px var(--pad-x);
   border-bottom: 1px solid var(--line);
 }
-.remote-files .search {
+.remote-file-manager .search {
   position: relative;
 }
-.remote-files .search-icon {
+.remote-file-manager .search-icon {
   position: absolute;
   left: 10px;
   top: 50%;
@@ -74,7 +74,7 @@
   color: rgb(var(--fg-subtle));
   pointer-events: none;
 }
-.remote-files .search-input {
+.remote-file-manager .search-input {
   display: block;
   width: 100%;
   height: 32px;
@@ -85,14 +85,14 @@
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-.remote-files .search-input::placeholder {
+.remote-file-manager .search-input::placeholder {
   color: rgb(var(--fg-faint));
 }
-.remote-files .search-input:focus {
+.remote-file-manager .search-input:focus {
   outline: none;
   border-color: rgb(var(--accent-blue) / 0.6);
 }
-.remote-files .search-clear {
+.remote-file-manager .search-clear {
   position: absolute;
   right: 8px;
   top: 50%;
@@ -108,94 +108,94 @@
   border-radius: 4px;
   cursor: pointer;
 }
-.remote-files .search-clear[hidden] {
+.remote-file-manager .search-clear[hidden] {
   display: none;
 }
-.remote-files .search-clear:hover {
+.remote-file-manager .search-clear:hover {
   color: rgb(var(--fg));
 }
-.remote-files .search-clear svg {
+.remote-file-manager .search-clear svg {
   width: 14px;
   height: 14px;
 }
 
 /* List */
-.remote-files .entries {
+.remote-file-manager .entries {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 12px var(--list-pad-x);
 }
-.remote-files .scrollbar-thin {
+.remote-file-manager .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
-.remote-files .scrollbar-thin::-webkit-scrollbar {
+.remote-file-manager .scrollbar-thin::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-.remote-files .scrollbar-thin::-webkit-scrollbar-thumb {
+.remote-file-manager .scrollbar-thin::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-.remote-files .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+.remote-file-manager .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
   background-clip: padding-box;
 }
-.remote-files .scrollbar-thin::-webkit-scrollbar-track {
+.remote-file-manager .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
-.remote-files .nested {
+.remote-file-manager .nested {
   margin-left: 12px;
   padding-left: 4px;
   border-left: 1px solid var(--line);
 }
-.remote-files .row {
+.remote-file-manager .row {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 4px 6px;
   border-radius: 4px;
 }
-.remote-files .row:hover {
+.remote-file-manager .row:hover {
   background: var(--tint);
 }
-.remote-files .row[role="button"] {
+.remote-file-manager .row[role="button"] {
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
-.remote-files .icon {
+.remote-file-manager .icon {
   width: 16px;
   height: 16px;
 }
-.remote-files .chevron,
-.remote-files .spinner {
+.remote-file-manager .chevron,
+.remote-file-manager .spinner {
   width: 14px;
   height: 14px;
   color: rgb(var(--fg-subtle));
 }
-.remote-files .chevron {
+.remote-file-manager .chevron {
   transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.remote-files .row[aria-expanded="true"] .chevron {
+.remote-file-manager .row[aria-expanded="true"] .chevron {
   transform: rotate(90deg);
 }
-.remote-files .spinner {
-  animation: remote-files-spin 1s linear infinite;
+.remote-file-manager .spinner {
+  animation: remote-file-manager-spin 1s linear infinite;
 }
-@keyframes remote-files-spin {
+@keyframes remote-file-manager-spin {
   to {
     transform: rotate(360deg);
   }
 }
-.remote-files .indent {
+.remote-file-manager .indent {
   width: 14px;
   flex: none;
 }
-.remote-files .name {
+.remote-file-manager .name {
   flex: 1;
   min-width: 0;
   font-size: 13px;
@@ -204,14 +204,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.remote-files .detail {
+.remote-file-manager .detail {
   flex: 1;
   min-width: 0;
 }
-.remote-files .detail .name {
+.remote-file-manager .detail .name {
   display: block;
 }
-.remote-files .dir {
+.remote-file-manager .dir {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 11px;
   color: rgb(var(--fg-faint));
@@ -219,13 +219,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.remote-files .meta {
+.remote-file-manager .meta {
   flex: none;
   font-size: 11px;
   color: rgb(var(--fg-faint));
   font-variant-numeric: tabular-nums;
 }
-.remote-files .download {
+.remote-file-manager .download {
   flex: none;
   width: 24px;
   height: 24px;
@@ -236,74 +236,74 @@
   opacity: 0;
   transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.remote-files button.download {
+.remote-file-manager button.download {
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
 }
-.remote-files .download[aria-busy="true"] {
+.remote-file-manager .download[aria-busy="true"] {
   opacity: 1;
   cursor: progress;
 }
-.remote-files .download svg {
+.remote-file-manager .download svg {
   width: 14px;
   height: 14px;
 }
-.remote-files .row:hover .download,
-.remote-files .download:focus {
+.remote-file-manager .row:hover .download,
+.remote-file-manager .download:focus {
   opacity: 1;
 }
-.remote-files .download:hover {
+.remote-file-manager .download:hover {
   color: rgb(var(--accent-blue));
   background: var(--tint-strong);
 }
 @media (hover: none) {
-  .remote-files .download {
+  .remote-file-manager .download {
     opacity: 1;
   }
 }
-.remote-files .tone-blue { color: rgb(var(--accent-blue)); }
-.remote-files .tone-green { color: rgb(var(--accent-green)); }
-.remote-files .tone-red { color: rgb(var(--accent-red)); }
-.remote-files .tone-yellow { color: rgb(var(--accent-yellow)); }
-.remote-files .tone-orange { color: rgb(var(--accent-orange)); }
-.remote-files .tone-purple { color: rgb(var(--accent-purple)); }
-.remote-files .tone-muted { color: rgb(var(--fg-muted)); }
+.remote-file-manager .tone-blue { color: rgb(var(--accent-blue)); }
+.remote-file-manager .tone-green { color: rgb(var(--accent-green)); }
+.remote-file-manager .tone-red { color: rgb(var(--accent-red)); }
+.remote-file-manager .tone-yellow { color: rgb(var(--accent-yellow)); }
+.remote-file-manager .tone-orange { color: rgb(var(--accent-orange)); }
+.remote-file-manager .tone-purple { color: rgb(var(--accent-purple)); }
+.remote-file-manager .tone-muted { color: rgb(var(--fg-muted)); }
 
 /* Notices */
-.remote-files .banner {
+.remote-file-manager .banner {
   margin-bottom: 12px;
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 13px;
 }
-.remote-files .banner.error {
+.remote-file-manager .banner.error {
   color: rgb(var(--accent-red));
   background: rgb(var(--accent-red) / 0.1);
   border: 1px solid rgb(var(--accent-red) / 0.3);
 }
-.remote-files .banner.warning {
+.remote-file-manager .banner.warning {
   font-size: 12px;
   color: rgb(var(--accent-yellow));
   background: rgb(var(--accent-yellow) / 0.08);
   border: 1px solid rgb(var(--accent-yellow) / 0.25);
 }
-.remote-files .banner a {
+.remote-file-manager .banner a {
   color: inherit;
   font-weight: 600;
 }
-.remote-files .empty {
+.remote-file-manager .empty {
   padding: 8px;
   font-size: 13px;
   color: rgb(var(--fg-subtle));
 }
-.remote-files .inline-note {
+.remote-file-manager .inline-note {
   margin-left: 12px;
   padding: 4px 0 4px 8px;
   font-size: 12px;
   color: rgb(var(--fg-faint));
 }
-.remote-files .inline-note.error {
+.remote-file-manager .inline-note.error {
   color: rgb(var(--accent-red));
 }

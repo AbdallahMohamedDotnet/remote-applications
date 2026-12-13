@@ -6,7 +6,7 @@ const SEARCH_ICON = '<circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
 export function createFilesLayout(body) {
   const doc = body.ownerDocument;
   const root = doc.createElement("div");
-  root.className = "remote-files";
+  root.className = "remote-file-manager";
   root.innerHTML = `
     <div class="search-bar">
       <div class="search">

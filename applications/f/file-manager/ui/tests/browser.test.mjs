@@ -203,11 +203,11 @@ test("the drawer drives its header, opens files and disposes cleanly", { skip },
     assert.equal(await page.evaluate(() => window.opened.length), 2);
     // Colours follow Remote's own theme tokens.
     assert.equal(
-      await page.locator(".remote-files").evaluate((root) => getComputedStyle(root).color),
+      await page.locator(".remote-file-manager").evaluate((root) => getComputedStyle(root).color),
       "rgb(12, 13, 14)",
     );
     await page.evaluate(() => window.dispose());
-    assert.equal(await page.locator(".remote-files").count(), 0);
+    assert.equal(await page.locator(".remote-file-manager").count(), 0);
   } finally {
     await browser.close();
   }

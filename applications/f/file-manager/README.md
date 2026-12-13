@@ -121,7 +121,7 @@ the backend API, which handles only requests and download URLs. The file-opening
 capabilities and the file-type policy; it uses a synchronous
 opening sequence, cached availability, and status refresh after each click.
 The drawer renders in Remote's page, so it inherits Remote's theme tokens
-directly and every style rule is scoped under `.remote-files`.
+directly and every style rule is scoped under `.remote-file-manager`.
 
 ## Use
 
