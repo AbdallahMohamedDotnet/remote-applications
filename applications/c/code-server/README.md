@@ -24,9 +24,10 @@ The UI extension selects the running installation for the current project from
 The host refreshes installation metadata on reconciliation, so subsequent links
 reflect current availability while keeping the same origin after a reinstall.
 
-File links open `/_static/remote-open.html` on the application subdomain. This
-application-owned page builds Code Server's `openFile` payload on that origin,
-preserving the folder, file, line and column.
+The UI builds the editor's `openFile` payload directly on the project URL.
+It preserves the folder, file, line and column. For older Remote installations
+without the shared file-opening API, update File Manager to version 8 or later
+before upgrading Code Server. The old fallback used a separate landing page.
 
 ## Install as a desktop or mobile app
 
@@ -127,10 +128,10 @@ The trusted UI extension and settings backend remain privileged application
 code. The LXD bridge still permits direct connections from sibling containers
 to the editor socket; origin isolation does not provide container network isolation.
 
-Settings and launch regression checks:
-`node --test applications/code-server/infra/*.test.mjs applications/code-server/ui/scripts/*.test.mjs`.
-The application uses a regular service without idle shutdown and retains the
-subdomain-aware file-launch page without resetting settings.
+Run `tools/marketplace check code-server` from the marketplace root to test
+settings migration and writes, editor links, the installer runtime check and
+both generated Go builds.
+
 In a disposable project, change a setting directly in Code Server, upgrade the
 app, then replace the container and confirm the setting and keybindings remain.
 
@@ -141,12 +142,9 @@ app, then replace the container and confirm the setting and keybindings remain.
   declares no publishers or subscriptions and does not use runtime events.
 - [settings/api.go](backend/internal/settings/api.go) owns routes, request serialization, and HTTP error mapping.
 - [settings/store.go](backend/internal/settings/store.go) owns instance initialization and settings validation. Initialization never writes settings.
-- [containerio/settings.go](backend/internal/containerio/settings.go) owns timed LXC commands; [write-settings.js](backend/internal/containerio/write-settings.js) performs the existing atomic save and is embedded into the backend.
-- [config/settings.go](backend/internal/config/settings.go) holds the size limit, timeout, and active settings path.
-
-The installer invokes `infra/migrate-settings.cjs` to seed and migrate the
-persistent User directory. The infrastructure tests execute that script and
-the embedded settings writer.
+- [containerio/settings.go](backend/internal/containerio/settings.go) runs timed container commands. Settings travel on standard input.
+- [config/settings.go](backend/internal/config/settings.go) holds the size limit, timeout, command and active settings path.
+- [Container settings](backend/container/internal/settings/) owns migration and atomic replacement. Remote builds `code-server-settings` from [its Go entry point](backend/container/cmd/code-server-settings/main.go) before the install script runs.
 
 The selected Code Server version is saved with the installation. Application
 updates preserve that choice; changing the manifest default affects new installs.
@@ -157,15 +155,11 @@ configured editor version and newer runtime patches. Official amd64/arm64
 archives are checksum-verified and checked for native-module compatibility
 before atomic replacement; unsupported Node majors fail installation.
 
-### Installer assets
+### Installation and UI
 
-The file-launch page lives in `infra/remote-open.html`; settings migration lives
-in `infra/migrate-settings.cjs`; the bundled Node patcher lives in
-`infra/node-runtime.sh`. Remote stages these through its existing
-`infra/payload.tar.gz` support. `install.sh` copies the page and runs the migration.
-After changing an asset, run `bash applications/code-server/infra/build-payload.sh`
-from the repository checkout. Payload tests compare the shipped archive with
-its reviewable sources so an outdated archive fails validation.
+[install.sh](infra/install.sh) checks the bundled runtime and invokes
+`code-server-settings migrate`. The host invokes `code-server-settings write`
+for later edits. No separate installer archive needs rebuilding.
 
 Editor URL parsing and validation live in `ui/scripts/editorUrls.js`;
 `ui/scripts/main.js` registers the editor actions and file opener.

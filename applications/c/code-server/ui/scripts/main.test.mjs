@@ -86,12 +86,13 @@ test("file links go directly to the project subdomain", () => {
   const raw = fileIdeUrl({ cwd: "/var/lib/remote/projects/example/workspace/src", path: "/workspace/a b/file.md", line: 12, column: 3 }, "abcdef123456", "code", "https://remote.example.test");
   const url = new URL(raw);
   assert.equal(url.origin, "https://code--example.remote.example.test");
-  assert.equal(url.pathname, "/_static/remote-open.html");
+  assert.equal(url.pathname, "/");
   assert.equal(url.searchParams.get("folder"), "/workspace/src");
   assert.equal(url.searchParams.get("file"), "/workspace/a b/file.md");
-  assert.equal(url.searchParams.get("line"), "12");
-  assert.equal(url.searchParams.get("column"), "3");
-  assert.equal(url.searchParams.has("payload"), false);
+  assert.deepEqual(JSON.parse(url.searchParams.get("payload")), [
+    ["openFile", "vscode-remote://code--example.remote.example.test/workspace/a%20b/file.md:12:3"],
+    ["gotoLineMode", "true"],
+  ]);
   assert.equal(fileIdeUrl({ cwd: "/var/lib/remote/projects/example/workspace", path: "/etc/passwd" }, "abcdef123456", "code", "https://remote.example.test"), null);
 });
 

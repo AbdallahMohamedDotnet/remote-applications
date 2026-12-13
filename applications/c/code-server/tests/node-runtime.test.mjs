@@ -6,14 +6,18 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-const source = fs.readFileSync(new URL("./node-runtime.sh", import.meta.url), "utf8");
+const installer = fs.readFileSync(new URL("../infra/install.sh", import.meta.url), "utf8");
+const patch = installer.slice(installer.indexOf("patch_node_runtime() ("), installer.indexOf("patch_node_runtime /usr/lib"));
+const source = `set -euo pipefail
+${patch}
+patch_node_runtime "$@"
+`;
 
 function writeNode(file, version, abi) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `#!/bin/sh
+# node_register_module_v${abi}
 case "$*" in
-  '-p process.versions.node') echo '${version}' ;;
-  '-p process.versions.modules') echo '${abi}' ;;
   '--version') echo 'v${version}' ;;
   *) exit 1 ;;
 esac
@@ -87,6 +91,15 @@ for (const current of ["22.23.4", "22.23.5", "24.22.1", "24.22.2"]) {
     assert.equal(fs.existsSync(f.downloads), false);
   });
 }
+
+test("rejects an unknown native-module ABI before downloading", (t) => {
+  const f = fixture(t, { abi: "" });
+  const result = f.run();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Cannot determine.*native-module ABI/);
+  assert.equal(fs.existsSync(f.downloads), false);
+  f.assertUnchanged();
+});
 
 test("rejects corrupt downloads before extraction and preserves the old runtime", (t) => {
   const f = fixture(t);

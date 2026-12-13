@@ -3,19 +3,12 @@ package containerio
 import (
 	"bytes"
 	"context"
-	_ "embed"
 	"fmt"
 	"os/exec"
 	"strings"
 
 	"futrx.local/catalog/applications/code-server/backend/internal/config"
 )
-
-// The command is fixed: browser input is supplied only on stdin, never used
-// as a shell command, container name, path, or program argument.
-//
-//go:embed write-settings.js
-var writeScript string
 
 func ReadSettings(container string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), config.ContainerTimeout)
@@ -30,7 +23,7 @@ func ReadSettings(container string) ([]byte, error) {
 func WriteSettings(container string, content []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), config.ContainerTimeout)
 	defer cancel()
-	command := exec.CommandContext(ctx, "lxc", "exec", container, "--", "node", "-e", writeScript)
+	command := exec.CommandContext(ctx, "lxc", "exec", container, "--", config.SettingsCommand, "write")
 	command.Stdin = bytes.NewReader(content)
 	output, err := command.CombinedOutput()
 	if err != nil {

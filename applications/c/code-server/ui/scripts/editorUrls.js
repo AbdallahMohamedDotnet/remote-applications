@@ -21,15 +21,19 @@ export function workspaceIdeUrl(cwd, installed, subdomain, origin = window.locat
 
 export function fileIdeUrl({ cwd, path, line, column }, installed, subdomain, origin = window.location.origin) {
   const url = workspaceIdeUrl(cwd, installed, subdomain, origin);
-  if (!url || (path !== "/workspace" && !path.startsWith("/workspace/"))) return null;
+  if (!url || typeof path !== "string" || (path !== "/workspace" && !path.startsWith("/workspace/"))) return null;
   if (path === "/workspace") return url;
   const result = new URL(url);
-  // The application page builds the editor payload on its own origin.
-  result.pathname += "_static/remote-open.html";
   result.searchParams.set("file", path);
-  if (line && line > 0) {
-    result.searchParams.set("line", String(line));
-    if (column && column > 0) result.searchParams.set("column", String(column));
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  let uri = `vscode-remote://${result.host}${encoded}`;
+  const positioned = Number.isInteger(Number(line)) && Number(line) > 0;
+  if (positioned) {
+    uri += ":" + Number(line);
+    if (Number.isInteger(Number(column)) && Number(column) > 0) uri += ":" + Number(column);
   }
+  const payload = [["openFile", uri]];
+  if (positioned) payload.push(["gotoLineMode", "true"]);
+  result.searchParams.set("payload", JSON.stringify(payload));
   return result.toString();
 }
