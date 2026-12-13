@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import activate from "./main.js";
-import { fileIdeUrl, workspaceIdeUrl } from "./editorUrls.js";
+import { fileIdeUrl, workspaceIdeUrl } from "./editor/urls.js";
 
 test("Code Server URL uses the project subdomain and selected chat directory", () => {
   assert.equal(

@@ -10,24 +10,25 @@
 // removes. The editor runs on a different origin, so its opener reference is
 // dropped by hand right after the window was opened.
 
-const openedWindows = new Map();
-
 // One window per editor origin. The project slug keeps the address stable
 // across reinstalls, so the name survives an application upgrade.
 export function ideWindowName(url) {
   return `futrx-ide-${new URL(url).host}`;
 }
 
-export function openIdeWindow(url) {
-  const name = ideWindowName(url);
-  const known = openedWindows.get(name);
-  if (known && !known.closed) {
-    known.focus();
-    return known;
-  }
-  const opened = window.open(url, name);
-  if (!opened) return null;
-  opened.opener = null;
-  openedWindows.set(name, opened);
-  return opened;
+export function createEditorOpener() {
+  const openedWindows = new Map();
+  return function openIdeWindow(url) {
+    const name = ideWindowName(url);
+    const known = openedWindows.get(name);
+    if (known && !known.closed) {
+      known.focus();
+      return known;
+    }
+    const opened = window.open(url, name);
+    if (!opened) return null;
+    opened.opener = null;
+    openedWindows.set(name, opened);
+    return opened;
+  };
 }

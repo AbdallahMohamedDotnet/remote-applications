@@ -161,8 +161,18 @@ before atomic replacement; unsupported Node majors fail installation.
 `code-server-settings migrate`. The host invokes `code-server-settings write`
 for later edits. No separate installer archive needs rebuilding.
 
-Editor URL parsing and validation live in `ui/scripts/editorUrls.js`;
-`ui/scripts/main.js` registers the editor actions and file opener.
-`ui/scripts/ideWindow.js` opens the editor under a stable window name, so the
+Editor URL parsing and validation live in `ui/scripts/editor/urls.js`;
+`ui/scripts/main.js` wires the settings action and editor registration.
+`ui/scripts/editor/window.js` opens the editor under a stable window name, so the
 IDE icon focuses the editor that is already open instead of opening another
 copy of it in a new tab.
+
+The [settings controller](ui/scripts/settings/controller.js) owns one popup
+and ignores replies after close. The view handles DOM events, the API module
+targets the selected installation and validation counts UTF-8 bytes locally.
+The [editor controller](ui/scripts/editor/controller.js) registers the opener
+and keeps a window cache for the lifetime of that activation.
+
+Run `FUTRX_BROWSER_TEST=1 tools/marketplace check code-server` with Playwright
+and Chromium available to exercise the popup with a simulated extension host,
+including keyboard saves, both themes, a 320px viewport, retries and late replies.

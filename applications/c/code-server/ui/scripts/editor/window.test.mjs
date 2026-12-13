@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ideWindowName, openIdeWindow } from "./ideWindow.js";
+import { ideWindowName, createEditorOpener } from "./window.js";
 
 function fakeWindow() {
-  return { closed: false, opener: {}, focused: 0, focus() { this.focused += 1; } };
+  return {
+    closed: false,
+    opener: {},
+    focused: 0,
+    focus() {
+      this.focused += 1;
+    },
+  };
 }
 
 // Runs `body` with a window whose open() hands back `fake` and records the
@@ -12,7 +19,10 @@ function withWindow(fake, body) {
   const previous = globalThis.window;
   const calls = [];
   globalThis.window = {
-    open: (...args) => { calls.push(args); return fake; },
+    open: (...args) => {
+      calls.push(args);
+      return fake;
+    },
   };
   try {
     body(calls);
@@ -24,11 +34,15 @@ function withWindow(fake, body) {
 
 test("the editor window is named after the origin it runs on", () => {
   assert.equal(
-    ideWindowName("https://code--example.remote.example.test/?folder=%2Fworkspace"),
+    ideWindowName(
+      "https://code--example.remote.example.test/?folder=%2Fworkspace",
+    ),
     "futrx-ide-code--example.remote.example.test",
   );
   assert.equal(
-    ideWindowName("https://code--other-project.remote.example.test:8443/?folder=%2Fworkspace"),
+    ideWindowName(
+      "https://code--other-project.remote.example.test:8443/?folder=%2Fworkspace",
+    ),
     "futrx-ide-code--other-project.remote.example.test:8443",
   );
 });
@@ -36,9 +50,12 @@ test("the editor window is named after the origin it runs on", () => {
 test("the editor opens in a named window that drops the opener reference", () => {
   const url = "https://code--named.remote.example.test/?folder=%2Fworkspace";
   const fake = fakeWindow();
+  const openIdeWindow = createEditorOpener();
   withWindow(fake, (calls) => {
     openIdeWindow(url);
-    assert.deepEqual(calls, [[url, "futrx-ide-code--named.remote.example.test"]]);
+    assert.deepEqual(calls, [
+      [url, "futrx-ide-code--named.remote.example.test"],
+    ]);
     assert.equal(fake.opener, null);
   });
 });
@@ -46,6 +63,7 @@ test("the editor opens in a named window that drops the opener reference", () =>
 test("a second click focuses the editor that is already open", () => {
   const url = "https://code--focused.remote.example.test/?folder=%2Fworkspace";
   const fake = fakeWindow();
+  const openIdeWindow = createEditorOpener();
   withWindow(fake, (calls) => {
     openIdeWindow(url);
     openIdeWindow(url);
@@ -57,6 +75,7 @@ test("a second click focuses the editor that is already open", () => {
 test("a closed editor window is opened again", () => {
   const url = "https://code--closed.remote.example.test/?folder=%2Fworkspace";
   const fake = fakeWindow();
+  const openIdeWindow = createEditorOpener();
   withWindow(fake, (calls) => {
     openIdeWindow(url);
     fake.closed = true;
@@ -67,6 +86,7 @@ test("a closed editor window is opened again", () => {
 });
 
 test("every project keeps its own editor window", () => {
+  const openIdeWindow = createEditorOpener();
   const first = fakeWindow();
   const second = fakeWindow();
   const previous = globalThis.window;
@@ -78,12 +98,18 @@ test("every project keeps its own editor window", () => {
     },
   };
   try {
-    openIdeWindow("https://code--first.remote.example.test/?folder=%2Fworkspace");
-    openIdeWindow("https://code--second.remote.example.test/?folder=%2Fworkspace");
+    openIdeWindow(
+      "https://code--first.remote.example.test/?folder=%2Fworkspace",
+    );
+    openIdeWindow(
+      "https://code--second.remote.example.test/?folder=%2Fworkspace",
+    );
     assert.equal(calls.length, 2);
     assert.equal(first.focused, 0);
     assert.equal(second.focused, 0);
-    openIdeWindow("https://code--first.remote.example.test/?folder=%2Fworkspace");
+    openIdeWindow(
+      "https://code--first.remote.example.test/?folder=%2Fworkspace",
+    );
     assert.equal(calls.length, 2);
     assert.equal(first.focused, 1);
   } finally {
