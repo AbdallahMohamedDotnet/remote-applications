@@ -135,18 +135,12 @@ The application interprets completion markers, saves the outcome and next deadli
 After editing `infra/remote-schedule`, rebuild the CLI archive:
 
 ```sh
-bash applications/scheduled-tasks/infra/build-payload.sh
+bash applications/s/scheduled-tasks/infra/build-payload.sh
 ```
 
-The payload test checks that the archive matches its source. Run these checks from the repository root:
-
-```sh
-jq empty applications/scheduled-tasks/application.json
-bash -n applications/scheduled-tasks/infra/*.sh
-node --test applications/scheduled-tasks/infra/*.test.mjs applications/scheduled-tasks/ui/scripts/*.test.mjs
-go test ./applications/scheduled-tasks/backend/...
-(cd backend && go test ./internal/service/applications ./internal/service/prompt ./internal/integration/containers/applications)
-```
+The [payload test](tests/payload.test.mjs) checks that the archive matches
+its source. Run `tools/marketplace check scheduled-tasks` from the repository
+root to run it alongside the UI, backend and catalog tests.
 
 The shared catalog helper builds and starts the packaged backend to check its routes. The core integration test runs the packaged backend through the generated-module builder. It creates an active task using a scoped grant, restarts the backend, checks that the correct chat receives the scheduled turn, and verifies completion.
 
