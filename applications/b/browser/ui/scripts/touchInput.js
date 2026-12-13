@@ -29,9 +29,6 @@ export class TouchInput {
   /** @param {HTMLElement} screen The element noVNC draws its canvas in. */
   constructor(screen) {
     this.#screen = screen;
-    // The browser must not pan or zoom Remote's page while a finger is on
-    // the display.
-    screen.style.touchAction = "none";
     for (const type of EVENTS) screen.addEventListener(type, this.#handle, { capture: true, passive: false });
   }
 

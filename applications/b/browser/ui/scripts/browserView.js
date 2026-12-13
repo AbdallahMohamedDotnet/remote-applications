@@ -45,9 +45,9 @@ export class BrowserView {
     this.#setStatus = setStatus;
     this.#setActions = setActions;
     const root = document.createElement("div");
-    root.style.cssText = "position: relative; height: 100%; overflow: hidden;";
+    root.className = "remote-browser-display";
     this.#screen = document.createElement("div");
-    this.#screen.style.cssText = "height: 100%;";
+    this.#screen.className = "remote-browser-screen";
     root.append(this.#screen);
     host.replaceChildren(root);
     this.#touch = new TouchInput(this.#screen);
