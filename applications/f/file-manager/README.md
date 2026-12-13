@@ -38,10 +38,11 @@ never pass through the backend or the `lxc exec` pipe.
 ```text
 backend/
   main.go           composition: the container runner into the API
-  api/              routes, input bounds, response and status mapping
-  service/archives/ archive admission and the shared waiting/build time budget
-  containerio/      the fixed `lxc exec` command, exit statuses, output limits
-  config/           timeouts and limits
+  internal/
+    files/          routes, input bounds, response and status mapping
+    archives/       archive admission and the shared waiting/build time budget
+    containerio/    the fixed `lxc exec` command, exit statuses, output limits
+    config/         timeouts and limits
 ```
 
 The API re-encodes listings through typed values rather than passing the

@@ -1,4 +1,4 @@
-package api
+package files
 
 import (
 	"context"
@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"futrx.local/catalog/applications/file-manager/backend/config"
-	"futrx.local/catalog/applications/file-manager/backend/containerio"
-	"futrx.local/catalog/applications/file-manager/backend/service/archives"
+	"futrx.local/catalog/applications/file-manager/backend/internal/archives"
+	"futrx.local/catalog/applications/file-manager/backend/internal/config"
+	"futrx.local/catalog/applications/file-manager/backend/internal/containerio"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )

@@ -1,7 +1,7 @@
-// Package api serves File Manager's workspace routes. Each route runs the
+// Package files serves File Manager's workspace routes. Each route runs the
 // container program once; Remote's project routes have already checked that
 // the caller is a member of this installation's project.
-package api
+package files
 
 import (
 	"bytes"
@@ -13,9 +13,9 @@ import (
 	"strings"
 	"sync"
 
-	"futrx.local/catalog/applications/file-manager/backend/config"
-	"futrx.local/catalog/applications/file-manager/backend/containerio"
-	"futrx.local/catalog/applications/file-manager/backend/service/archives"
+	"futrx.local/catalog/applications/file-manager/backend/internal/archives"
+	"futrx.local/catalog/applications/file-manager/backend/internal/config"
+	"futrx.local/catalog/applications/file-manager/backend/internal/containerio"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )

@@ -1,40 +1,5 @@
 [
   {
-    "file": "applications/f/file-manager/backend/api/api.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/f/file-manager/backend/api/api_test.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/f/file-manager/backend/config/limits.go",
-    "rule": "private-package",
-    "code": "package config"
-  },
-  {
-    "file": "applications/f/file-manager/backend/containerio/files.go",
-    "rule": "private-package",
-    "code": "package containerio"
-  },
-  {
-    "file": "applications/f/file-manager/backend/containerio/files_test.go",
-    "rule": "private-package",
-    "code": "package containerio"
-  },
-  {
-    "file": "applications/f/file-manager/backend/service/archives/downloads.go",
-    "rule": "private-package",
-    "code": "package archives"
-  },
-  {
-    "file": "applications/f/file-manager/backend/service/archives/downloads_test.go",
-    "rule": "private-package",
-    "code": "package archives"
-  },
-  {
     "file": "applications/g/git-history/backend/api/api.go",
     "rule": "private-package",
     "code": "package api"

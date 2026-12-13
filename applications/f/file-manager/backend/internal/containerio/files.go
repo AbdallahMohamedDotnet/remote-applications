@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"futrx.local/catalog/applications/file-manager/backend/config"
+	"futrx.local/catalog/applications/file-manager/backend/internal/config"
 )
 
 // Exit statuses of backend/container/internal/transport/cli.
