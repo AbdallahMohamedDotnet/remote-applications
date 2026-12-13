@@ -49,12 +49,11 @@ tools/marketplace architecture browser --all
 tools/marketplace architecture browser --prune
 ```
 
-The [baseline](guardrails/architecture-baseline.json) records pre-existing
-violations by file, rule and offending code. Moving a line keeps its identity.
-New violations and obsolete exceptions fail the check. Use --all to include
-known violations in the output. After fixing one, use --prune and include the
-removal in your change. Omit the id for deleted applications. Never add an
-exception. CI compares the baseline against the pull request's merge base.
+Every finding blocks validation, including any matching the legacy
+[baseline](guardrails/architecture-baseline.json). Keep that file empty.
+Use --all to identify matches when working on older branches. After fixing
+one, use --prune to remove its obsolete entry. Omit the id for deleted
+applications. CI also rejects additions to the baseline.
 
 ## Pull requests
 
@@ -76,8 +75,10 @@ push. It reads the report as data and runs only default-branch reporting code.
 ## Maintaining the checks
 
 Each named rule in a guide supplies the quoted guidance for its PR comment.
-Keep its identifier stable and its bullet on one line. Update the check and
-its regression tests together. The QA test uses a temporary package store and stubbed SSH. Run these commands from the repository root.
+Keep its identifier stable and its bullet on one line. The regression suite
+requires a failing example for every rule in all four guides. Update the
+check and its example together. The QA test uses a temporary package store
+and stubbed SSH. Run these commands from the repository root.
 
 ```sh
 tools/marketplace architecture

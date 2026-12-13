@@ -185,7 +185,8 @@ function main(args) {
   const { fresh, stale, kept } = compare(problems, baseline, id);
   if (prune && stale.length)
     writeFileSync(baselineFile, JSON.stringify(kept, null, 2) + "\n");
-  const failures = [...fresh];
+  // The baseline is only for tracking removals. It cannot waive a violation.
+  const failures = [...problems];
   if (!prune)
     for (const p of stale)
       failures.push({
