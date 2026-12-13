@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"net"
 	"os"
 
 	"futrx.local/catalog/applications/terminal/backend/container/internal/bridge"
@@ -20,6 +21,10 @@ const usage = "usage: remote-terminal serve|bridge [--socket <path>]"
 
 // Run parses flags and runs the requested command.
 func Run(args []string, stdin io.Reader, stdout io.Writer) error {
+	return run(args, stdin, stdout, server.Listen)
+}
+
+func run(args []string, stdin io.Reader, stdout io.Writer, listen func(string) (net.Listener, error)) error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -32,7 +37,7 @@ func Run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	switch args[0] {
 	case "serve":
-		listener, err := server.Listen(*socket)
+		listener, err := listen(*socket)
 		if err != nil {
 			return err
 		}

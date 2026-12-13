@@ -18,9 +18,9 @@ Each present layer must meet **both** minimums independently.
 
 | Layer | Required tests | Overall | New or changed code |
 | --- | --- | ---: | ---: |
-| Go host | `*_test.go` under `backend/` outside `container/` | 50% of statements | 80% of statements in changed blocks |
-| Go container | `*_test.go` under `backend/container/` | 50% of statements | 80% of statements in changed blocks |
-| UI | `*.test.mjs` beside its owning module in `ui/scripts/` | 50% of lines | 80% of changed lines |
+| Go host | `*_test.go` under `tests/backend/` outside `container/` | 50% of statements | 80% of statements in changed blocks |
+| Go container | `*_test.go` under `tests/backend/container/` | 50% of statements | 80% of statements in changed blocks |
+| UI | `*.test.mjs` under `tests/ui/scripts/` matching its source module | 50% of lines | 80% of changed lines |
 
 A missing layer has no minimum. A present layer with no measurements fails.
 The checker compares exact counts before rounding for display. If a layer
@@ -37,8 +37,7 @@ minimum. A test failure also blocks validation.
 - [UI](frontend/README.md#test-coverage) uses Node's LCOV line hits across
   production JavaScript in `ui/scripts/`. The denominator includes every
   source line, even in a module no test imports. Tests, browser harnesses
-  and third-party distributions are outside that directory or use test
-  extensions. Chromium checks run separately and do not supply Node hits.
+  and third-party distributions are outside that directory. Chromium checks run separately and do not supply Node hits.
   Enable them locally with `FUTRX_BROWSER_TEST=1` and Playwright installed.
 
 ## Which changes count

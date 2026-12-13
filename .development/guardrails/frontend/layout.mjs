@@ -55,18 +55,20 @@ export function role(rel) {
   return roles.get(parts[2]);
 }
 
-export const isTest = (rel) =>
-  /(^|\/)tests?\/|\.(test|spec)\.[cm]?[jt]sx?$/i.test(rel);
+export function unitOwner(rel) {
+  if (!rel.endsWith(".test.mjs")) return;
+  const owner = rel.replace(/\.test\.mjs$/, ".js");
+  if (role(owner)) return owner;
+}
 
-// Validate location before excluding tests from the production import graph.
+// Test paths are relative to tests/ui/. Their owners are relative to ui/.
 export function checkTest(rel, paths, tree, report) {
   if (
-    /^tests\/(?:[a-z0-9-]+\.)?browser\.test\.mjs$/.test(rel) ||
-    /^tests\/support\/[a-zA-Z0-9-]+\.mjs$/.test(rel)
+    /^(?:[a-z0-9-]+\.)?browser\.test\.mjs$/.test(rel) ||
+    /^support\/[a-zA-Z0-9-]+\.mjs$/.test(rel)
   )
     return;
-  const owner = rel.replace(/\.test\.mjs$/, ".js");
-  if (owner === rel || !role(owner) || !paths.has(owner)) {
+  if (!paths.has(unitOwner(rel))) {
     report(tree, "ui-test", rel);
     return;
   }

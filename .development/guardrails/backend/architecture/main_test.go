@@ -46,3 +46,20 @@ func TestArchitecture(t *testing.T) {
 		})
 	}
 }
+
+func TestMirroredPackageBoundaries(t *testing.T) {
+	for _, tc := range []struct{ file, source, rule string }{
+		{"internal/orders/service_test.go", "package wrong", "package-name"},
+		{"container/internal/orders/service_test.go", "package orders; import \"" + remote + "/pkg/applicationtest\"", "sdk"},
+		{"internal/orders/service_test.go", "package orders; import \"" + catalog + "demo/backend/container/internal/orders\"", "build-boundary"},
+	} {
+		file := "applications/d/demo/tests/backend/" + tc.file
+		source, err := format.Source([]byte(tc.source))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := check(file, source); len(got) != 1 || got[0].Rule != tc.rule || got[0].File != file {
+			t.Errorf("%s: want %s, got %+v", file, tc.rule, got)
+		}
+	}
+}

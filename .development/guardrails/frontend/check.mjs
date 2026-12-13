@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { posix as path } from "node:path";
 import { parse } from "acorn";
 import { simple } from "acorn-walk";
-import { checkTest, isTest, role } from "./layout.mjs";
+import { isTest } from "../application/test-layout.mjs";
+import { checkTest, role } from "./layout.mjs";
 import { checkResponsibilities } from "./roles.mjs";
 import { checkLifecycle } from "./lifecycle.mjs";
 import { checkMarkup, checkTemplates } from "./markup.mjs";
@@ -10,6 +11,19 @@ import { checkStyles } from "./styles.mjs";
 
 const read = (file) => readFileSync(file, "utf8");
 const script = /\.m?js$/;
+
+function parseModule(file, add, source = read(file)) {
+  try {
+    return parse(source, {
+      sourceType: "module",
+      ecmaVersion: "latest",
+      locations: true,
+    });
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    add(file, "ui-syntax", error.message, error.loc.line);
+  }
+}
 
 export function checkUI(dir, id, declaration, files, add) {
   const ui = dir + "/ui/";
@@ -19,6 +33,20 @@ export function checkUI(dir, id, declaration, files, add) {
       .filter((file) => file.startsWith(ui))
       .map((file) => file.slice(ui.length)),
   );
+  const tests = dir + "/tests/ui/";
+  for (const file of files) {
+    if (!file.startsWith(tests)) continue;
+    const rel = file.slice(tests.length);
+    if (!rel.endsWith(".mjs")) {
+      add(file, "ui-test", rel);
+      continue;
+    }
+    const tree = parseModule(file, add);
+    if (tree)
+      checkTest(rel, paths, tree, (node, rule, code) =>
+        add(file, rule, code, node.loc.start.line),
+      );
+  }
   if (!paths.size && declaration == null) return;
   const entry = declaration?.entry ?? "scripts/main.js";
   if (entry !== "scripts/main.js" || !paths.has(entry))
@@ -36,8 +64,11 @@ export function checkUI(dir, id, declaration, files, add) {
   );
   for (const rel of paths) {
     const file = ui + rel;
+    if (isTest(rel)) {
+      add(file, "ui-test", rel);
+      continue;
+    }
     if (rel.startsWith("vendor/")) {
-      if (isTest(rel)) add(file, "ui-test", rel);
       let parent = path.dirname(rel);
       while (parent !== "vendor" && !licenses.has(parent))
         parent = path.dirname(parent);
@@ -47,10 +78,6 @@ export function checkUI(dir, id, declaration, files, add) {
     }
     if (/(^|\/)vendor\//.test(rel)) {
       add(file, "ui-vendor", rel);
-      continue;
-    }
-    if (isTest(rel) && !script.test(rel)) {
-      add(file, "ui-test", rel);
       continue;
     }
     if (rel.endsWith(".css")) {
@@ -71,26 +98,12 @@ export function checkUI(dir, id, declaration, files, add) {
       continue;
     }
     const owner = role(rel);
-    if (!isTest(rel) && !owner) add(file, "ui-layout", rel);
+    if (!owner) add(file, "ui-layout", rel);
     const report = (node, rule, code) =>
       add(file, rule, code, node.loc.start.line);
     const sourceText = read(file);
-    let tree;
-    try {
-      tree = parse(sourceText, {
-        sourceType: "module",
-        ecmaVersion: "latest",
-        locations: true,
-      });
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-      add(file, "ui-syntax", error.message, error.loc.line);
-      continue;
-    }
-    if (isTest(rel)) {
-      checkTest(rel, paths, tree, report);
-      continue;
-    }
+    const tree = parseModule(file, add, sourceText);
+    if (!tree) continue;
     checkResponsibilities(tree, owner, report);
     checkLifecycle(tree, sourceText, report);
     checkTemplates(tree, report, (rule, code, line) =>
@@ -115,15 +128,15 @@ export function checkUI(dir, id, declaration, files, add) {
           /* malformed URL */
         }
       }
+      if (target && isTest(target)) {
+        report(source, "ui-test", target);
+        return;
+      }
       if (
         !paths.has(target) ||
         !(script.test(target) || target.endsWith(".json"))
       ) {
         report(source, "ui-import", spec ?? "computed import");
-        return;
-      }
-      if (isTest(target)) {
-        report(source, "ui-test", target);
         return;
       }
       if (role(target) === "entry") report(source, "ui-wiring", target);

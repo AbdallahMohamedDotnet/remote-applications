@@ -92,6 +92,15 @@ check_one() (
 		# module hasn't caught up. Keep the workspace outside both modules.
 		(
 			cd "$CORE"
+			# Go compiles private-package tests alongside their source. Only
+			# relocate the mirrored files in this disposable catalog copy.
+			local app="applications/$id"
+			if [[ -d "$app/tests/backend" ]]; then
+				local test
+				while IFS= read -r -d '' test; do
+					mv -- "$test" "$app/${test#"$app/tests/"}"
+				done < <(find "$app/tests/backend" -type f -name '*_test.go' -print0)
+			fi
 			GOTOOLCHAIN=$(go env GOVERSION) go -C "$stage" work init "$PWD" "$PWD/backend"
 			export GOWORK="$stage/go.work"
 			go vet "./applications/$id/..."
@@ -102,8 +111,10 @@ check_one() (
 			go test "${flags[@]}" "./applications/$id/..."
 		)
 	fi
-	local tests flags=()
-	mapfile -t tests < <(find "$dir" -name '*.test.mjs' | sort)
+	local tests=() flags=()
+	if [[ -d $dir/tests ]]; then
+		mapfile -d '' -t tests < <(find "$dir/tests" -type f -name '*.test.mjs' -print0 | sort -z)
+	fi
 	if ((${#tests[@]})); then
 		if [[ -d $dir/ui/scripts ]]; then
 			flags=(--experimental-test-coverage --test-coverage-include="$dir/ui/scripts/**/*.js"

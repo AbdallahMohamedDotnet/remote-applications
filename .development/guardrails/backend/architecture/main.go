@@ -70,8 +70,13 @@ func check(file string, src []byte) []problem {
 		report(f.Package, "go-format", "gofmt")
 	}
 
-	dir := path.Dir(rel)
+	// Check a mirrored test as part of the package where Go compiles it.
+	// Keep the original file path in diagnostics and PR comments.
 	test := strings.HasSuffix(rel, "_test.go")
+	if test && strings.HasPrefix(rel, "tests/backend/") {
+		rel = strings.TrimPrefix(rel, "tests/")
+	}
+	dir := path.Dir(rel)
 	container := within(dir, "backend/container")
 	root := "backend"
 	if container {

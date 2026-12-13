@@ -18,6 +18,12 @@ Use [Git sparse checkout](setup/README.md#work-on-one-application) to fetch
 just your app and its development tools. Include the app id in local checks
 and when pruning. CI checks the full catalog.
 
+## Where tests live
+
+Keep all tests in the application's [tests/ directory](guardrails/application/README.md#tests).
+Mirror Go packages under `tests/backend/` and UI modules under `tests/ui/scripts/`.
+Use `tests/ui/` for browser tests and `tests/` for catalog and installer tests.
+
 ## Before handoff
 
 From the repository root, replace browser with your application id.

@@ -94,7 +94,7 @@ ui/
     applications/                   running Code Server check
     prefetch/                       one-use root prefetch
   style/files.css                   styles scoped to the drawer
-  tests/                            Chromium integration test
+tests/ui/                          Node and Chromium tests
 ```
 
 `main.js` constructs the concrete dependencies and supplies them to the
@@ -160,10 +160,9 @@ Run from the repository root (the optional browser check needs Node, Playwright,
 and its Chromium installation):
 
 ```bash
-go test ./applications/file-manager/...
-go vet ./applications/file-manager/...
-node --test applications/f/file-manager/ui/scripts/*/*.test.mjs
-FUTRX_BROWSER_TEST=1 node --test applications/f/file-manager/ui/tests/browser.test.mjs
+tools/marketplace check file-manager
+node --test applications/f/file-manager/tests/ui/scripts/*/*.test.mjs
+FUTRX_BROWSER_TEST=1 node --test applications/f/file-manager/tests/ui/browser.test.mjs
 ```
 
 After a real project installation, check the Files drawer, search, nested folder

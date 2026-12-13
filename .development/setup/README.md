@@ -4,9 +4,10 @@ Use Linux with a recent Git, Bash, jq, GNU core utilities, tar, gzip, Node.js 22
 The architecture checker needs Go 1.22 or later. For application checks
 use the Go version requested by Remote's backend/go.mod.
 On the first architecture check and after the lockfile changes, the marketplace
-runs `npm ci --ignore-scripts` in `.development/guardrails/` for the JavaScript
-and CSS parsers. Allow registry access or prime the npm cache first. Applications
-load directly as browser modules and need no package installation or bundler.
+runs `npm ci --ignore-scripts` in `.development/guardrails/` to install
+the JavaScript and CSS parsers and the jsdom test environment. Allow registry
+access or prime the npm cache first. Applications load directly as browser
+modules and need no package installation or bundler.
 
 ## Work on one application
 

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { report } from "./report.mjs";
 import { checkSuites } from "./coverage.mjs";
+import { checkTestLayout } from "./application/test-layout.mjs";
 import { checkUI } from "./frontend/check.mjs";
 import { checkScriptBoundary } from "./script-boundaries.mjs";
 import { checkScript } from "./infrastructure/check.mjs";
@@ -50,6 +51,7 @@ function checkApplication(dir, name, go, add) {
   if (typeof app?.version !== "string" || !app.version.trim())
     add(manifest, "manifest", "version");
   if (app?.id !== name) add(manifest, "location", "id");
+  checkTestLayout(dir, files, add);
   checkSuites(dir, files, add);
   checkUI(dir, name, app?.ui, files, add);
   const commands = new Set();

@@ -59,7 +59,7 @@ function fixture(t) {
   app("README.md", "Demo");
   app("ui/scripts/main.js", "export default function activate(){}");
   app(
-    "ui/scripts/main.test.mjs",
+    "tests/ui/scripts/main.test.mjs",
     "import test from 'node:test'; test('activate', () => {});",
   );
   function run(args, status) {
@@ -87,7 +87,7 @@ function fixture(t) {
 test("complete packages pass and static checks never execute UI modules", (t) => {
   const { app, run } = fixture(t);
   app("backend/internal/demo/demo.go", "package demo\n");
-  app("backend/internal/demo/demo_test.go", "package demo\n");
+  app("tests/backend/internal/demo/demo_test.go", "package demo\n");
   app("backend/main.go", "package main\n\nfunc main() {}\n");
   app(
     "ui/scripts/main.js",
@@ -220,7 +220,12 @@ test("script boundaries cover host, container and infrastructure at any depth", 
   app("infra/settings.json", '{"extensions": ["editor.js"]}');
   app("backend/internal/config/default.md", "Example: node -e 'example()'");
   app("backend/internal/config/settings.json", "{}");
-  const failures = run("architecture demo", 1);
+  const problems = run("architecture demo", 1);
+  assert.deepEqual(
+    problems.filter((p) => p.rule === "test-layout").map((p) => p.code),
+    ["infra/nested/payload.test.mjs"],
+  );
+  const failures = problems.filter((p) => p.rule !== "test-layout");
   assert.deepEqual(
     failures.map((p) => p.file).sort(),
     scripts.map((path) => "applications/d/demo/" + path).sort(),
@@ -337,10 +342,10 @@ test("imports check literal dynamic targets, re-exports, tests and cycles", (t) 
   app("ui/scripts/sample/controller.js", "export * from './service.js'");
   app(
     "ui/scripts/sample/service.js",
-    "import('./controller.js');\nimport(path);\nimport('./service.test.mjs');\nimport('../../tests/browser.test.mjs');\nimport('https://example.test/other.js');\nimport('../../../backend/foo.js');",
+    "import('./controller.js');\nimport(path);\nimport('../../../tests/ui/scripts/sample/service.test.mjs');\nimport('../../../tests/ui/browser.test.mjs');\nimport('https://example.test/other.js');\nimport('../../../backend/foo.js');",
   );
-  app("ui/scripts/sample/service.test.mjs", "import 'node:test'");
-  app("ui/tests/browser.test.mjs", "import 'node:test'");
+  app("tests/ui/scripts/sample/service.test.mjs", "import 'node:test'");
+  app("tests/ui/browser.test.mjs", "import 'node:test'");
   const failures = run("architecture demo", 1);
   assert.deepEqual(failures.map((p) => p.rule).sort(), [
     "ui-cycle",
@@ -478,15 +483,18 @@ test("Terminal's feature layout, unit tests and Chromium harness pass", (t) => {
     "export const call = (remote) => remote.backend.fetch('shell')",
   );
   app("ui/scripts/shell/reconnect.js", "export const delay = 1000");
-  app("ui/scripts/shell/reconnect.test.mjs", "import './reconnect.js'");
+  app(
+    "tests/ui/scripts/shell/reconnect.test.mjs",
+    "import '../../../../ui/scripts/shell/reconnect.js'",
+  );
   app(
     "ui/scripts/terminal/view.js",
     "import './find.js'; export const root = '<label>Find<input></label>'",
   );
   app("ui/scripts/terminal/find.js", "export const label = 'Find'");
-  app("ui/tests/browser.test.mjs", "await import('playwright')");
+  app("tests/ui/browser.test.mjs", "await import('playwright')");
   app(
-    "ui/tests/support/harness.mjs",
+    "tests/ui/support/harness.mjs",
     "export const base = 'http://example.test'",
   );
   assert.deepEqual(run("architecture demo", 0), []);
@@ -494,10 +502,11 @@ test("Terminal's feature layout, unit tests and Chromium harness pass", (t) => {
 
 test("a broken fixture must trigger every documented architecture rule", (t) => {
   const { app, run, cwd } = fixture(t);
-  rmSync(join(cwd, "applications/d/demo/ui/scripts/main.test.mjs"));
+  rmSync(join(cwd, "applications/d/demo/tests/ui/scripts/main.test.mjs"));
   app("application.json", JSON.stringify({ id: "wrong", version: 1 }));
   app("README.md", "");
   app("stray.txt", "");
+  app("backend/main_test.go", "package main\n");
   symlinkSync("README.md", join(cwd, "applications/d/demo/link"));
 
   app("backend/main.go", "package main\n\nfunc helper() {}\n");
@@ -628,8 +637,8 @@ test("simple aliases cannot move backend calls into views or state", (t) => {
 
 test("each build needs tests, and a Chromium harness cannot replace UI units", (t) => {
   const { app, cwd, run } = fixture(t);
-  rmSync(join(cwd, "applications/d/demo/ui/scripts/main.test.mjs"));
-  app("ui/tests/browser.test.mjs", "import 'node:test'");
+  rmSync(join(cwd, "applications/d/demo/tests/ui/scripts/main.test.mjs"));
+  app("tests/ui/browser.test.mjs", "import 'node:test'");
   const main = "package main\n\nfunc main() {}\n";
   app("backend/main.go", main);
   app("backend/container/cmd/demo/main.go", main);
@@ -638,7 +647,7 @@ test("each build needs tests, and a Chromium harness cannot replace UI units", (
     run("architecture demo", 1).map((p) => p.code),
     ["missing host tests", "missing container tests", "missing UI tests"],
   );
-  app("backend/main_test.go", "package main\n");
+  app("tests/backend/main_test.go", "package main\n");
   assert.deepEqual(
     run("architecture demo", 1).map((p) => p.code),
     ["missing container tests", "missing UI tests"],
@@ -664,11 +673,11 @@ test("full checks reject untested new code, including untracked UI modules and c
   );
   app("ui/scripts/example/state.js", "export const value = 42;\n");
   app(
-    "ui/scripts/main.test.mjs",
+    "tests/ui/scripts/main.test.mjs",
     [
       "import test from 'node:test';",
       "import assert from 'node:assert/strict';",
-      "import activate from './main.js';",
+      "import activate from '../../../ui/scripts/main.js';",
       "test('registers value', () => activate({ui: {register: v => assert.equal(v, 42)}}));",
     ].join("\n"),
   );
@@ -708,11 +717,11 @@ test("full checks reject untested new code, including untracked UI modules and c
     assert.match(failure.guardrail.quote, /80%/);
   }
   app(
-    "ui/scripts/example/model.test.mjs",
+    "tests/ui/scripts/example/model.test.mjs",
     [
       "import test from 'node:test';",
       "import assert from 'node:assert/strict';",
-      "import { extra } from './model.js';",
+      "import { extra } from '../../../../ui/scripts/example/model.js';",
       "test('extra', () => assert.equal(extra, 1));",
     ].join("\n"),
   );
@@ -729,4 +738,85 @@ test("full checks reject untested new code, including untracked UI modules and c
   const [uncovered] = run("check demo", 1);
   assert.equal(uncovered.rule, "ui-coverage");
   assert.match(uncovered.code, /changed: .*\/3,/);
+});
+
+test("test placement is enforced even when all layers already have suites", (t) => {
+  const { app, run } = fixture(t);
+  app("backend/main.go", "package main\n\nfunc main() {}\n");
+  app("tests/backend/main_test.go", "package main\n");
+  app("backend/main_test.go", "package main\n");
+  app("tests/backend/internal/missing/db_test.go", "package missing\n");
+  app("ui/scripts/main.test.mjs", "import './main.js'");
+  app("ui/tests/browser.test.mjs", "import 'playwright'");
+  app("tests/ui/scripts/main.test.mjs", "await import('playwright')");
+  app("tests/ui/scripts/missing/model.test.mjs", "import 'node:test'");
+  app("tests/ui/support/harness.mjs", "const =");
+  app("infra/check-test.sh", "#!/bin/bash\nset -euo pipefail\n");
+  app("docs/hidden.test.mjs", "import 'node:test'");
+  assert.deepEqual(
+    Object.fromEntries(
+      run("architecture demo", 1).map((p) => [
+        p.file.slice("applications/d/demo/".length),
+        p.rule,
+      ]),
+    ),
+    {
+      "backend/main_test.go": "test-layout",
+      "tests/backend/internal/missing/db_test.go": "test-layout",
+      "ui/scripts/main.test.mjs": "ui-test",
+      "ui/tests/browser.test.mjs": "ui-test",
+      "tests/ui/scripts/main.test.mjs": "ui-test",
+      "tests/ui/scripts/missing/model.test.mjs": "ui-test",
+      "tests/ui/support/harness.mjs": "ui-syntax",
+      "infra/check-test.sh": "test-layout",
+      "docs/hidden.test.mjs": "test-layout",
+    },
+  );
+});
+
+test("mirrored Go tests access private code only in the disposable build", (t) => {
+  const { app, put, run, git, cwd } = fixture(t);
+  put(".core/go.mod", "module futrx.local/catalog\n\ngo 1.22\n");
+  mkdirSync(join(cwd, ".core/applications"));
+  put(".core/backend/go.mod", "module fixture.test/backend\n\ngo 1.22\n");
+  put(
+    ".core/backend/cmd/validate-catalog/main.go",
+    "package main\nfunc main() {}\n",
+  );
+  app("tests/ui/scripts/main.test.mjs", "import '../../../ui/scripts/main.js'");
+  app("backend/main.go", "package main\n\nfunc main() {}\n");
+  app(
+    "backend/internal/accounts/id.go",
+    "package accounts\n\nfunc id() int { return 7 }\n",
+  );
+  app(
+    "tests/backend/internal/accounts/id_test.go",
+    'package accounts\n\nimport "testing"\n\nfunc TestID(t *testing.T) {\n\tif id() != 7 {\n\t\tt.Fatal("wrong ID")\n\t}\n}\n',
+  );
+  git("init", "-q");
+  git("add", "applications");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=test@example.invalid",
+    "commit",
+    "-qm",
+    "fixture",
+  );
+  assert.deepEqual(run("check demo", 0), []);
+  assert.equal(git("status", "--short", "--", "applications").toString(), "");
+  assert.equal(
+    readFileSync(
+      join(cwd, ".core/applications/demo/backend/internal/accounts/id_test.go"),
+      "utf8",
+    ),
+    readFileSync(
+      join(
+        cwd,
+        "applications/d/demo/tests/backend/internal/accounts/id_test.go",
+      ),
+      "utf8",
+    ),
+  );
 });

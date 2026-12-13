@@ -166,7 +166,7 @@ Checks:
 
 ```sh
 tools/marketplace check git-history          # loader, go vet/test, node tests
-FUTRX_BROWSER_TEST=1 node --test applications/g/git-history/ui/tests/browser.test.mjs
+FUTRX_BROWSER_TEST=1 node --test applications/g/git-history/tests/ui/browser.test.mjs
 ```
 
 The browser test needs Playwright with Chromium. To check a running copy by

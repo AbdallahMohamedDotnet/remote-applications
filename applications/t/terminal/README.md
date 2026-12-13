@@ -50,9 +50,12 @@ ui/
   scripts/terminal/find.js        find controls and search-addon bindings
   scripts/terminal/view.js        xterm.js, deferred creation, sizing and visibility
   scripts/workspace/path.js       workspace location
-  tests/browser.test.mjs          Chromium test run by the Go harness
   style/                         the drawer's scoped styles
   vendor/                        xterm.js, its stylesheet and add-ons
+tests/
+  backend/                       host and container tests
+  ui/scripts/                    Node unit tests
+  ui/browser.test.mjs            Chromium test run by the Go harness
 ```
 
 ## How the shell is reached
@@ -143,7 +146,7 @@ FUTRX_BROWSER_TEST=1 tools/marketplace check terminal
 ```
 
 The second command enables TestTerminalBrowser in
-`backend/internal/terminal/browser_test.go`. The Go harness supplies the URL
+`tests/backend/internal/terminal/browser_test.go`. The Go harness supplies the URL
 that the standalone Node runner skips.
 
 The Go tests start real shells in pseudo-terminals, so they need Linux. The

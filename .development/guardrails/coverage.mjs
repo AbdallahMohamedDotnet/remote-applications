@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { basename, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { role } from "./frontend/layout.mjs";
+import { unitOwner } from "./frontend/layout.mjs";
 import { report } from "./report.mjs";
 
 const overallMinimum = 50;
@@ -15,17 +15,25 @@ function layers(dir, files) {
   const ui = { name: "UI", rule: "ui-coverage", sources: [] };
   for (const file of files) {
     const path = file.slice(dir.length + 1);
-    if (path.startsWith("backend/") && path.endsWith(".go")) {
+    if (
+      path.startsWith("backend/") &&
+      path.endsWith(".go") &&
+      !path.endsWith("_test.go")
+    ) {
       const build = path.startsWith("backend/container/") ? container : host;
-      if (path.endsWith("_test.go")) build.tests = true;
-      else build.sources.push(file);
+      build.sources.push(file);
     }
-    if (path.startsWith("ui/scripts/")) {
-      if (path.endsWith(".test.mjs")) {
-        const owner = path.replace(/\.test\.mjs$/, ".js");
-        if (role(owner.slice(3)) && files.has(dir + "/" + owner))
-          ui.tests = true;
-      } else if (path.endsWith(".js")) ui.sources.push(file);
+    if (path.startsWith("tests/backend/") && path.endsWith("_test.go")) {
+      const build = path.startsWith("tests/backend/container/")
+        ? container
+        : host;
+      build.tests = true;
+    }
+    if (path.startsWith("ui/scripts/") && path.endsWith(".js"))
+      ui.sources.push(file);
+    if (path.startsWith("tests/ui/")) {
+      const owner = unitOwner(path.slice("tests/ui/".length));
+      if (owner && files.has(dir + "/ui/" + owner)) ui.tests = true;
     }
   }
   return [host, container, ui].filter((layer) => layer.sources.length);

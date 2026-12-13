@@ -128,6 +128,10 @@ The trusted UI extension and settings backend remain privileged application
 code. The LXD bridge still permits direct connections from sibling containers
 to the editor socket; origin isolation does not provide container network isolation.
 
+All tests live under [tests/](tests/). The [Go tests](tests/backend/) mirror the
+host and container packages. The [UI tests](tests/ui/) cover modules and browser
+interactions. Catalog and installer tests live directly under `tests/`.
+
 Run `tools/marketplace check code-server` from the marketplace root to test
 settings migration and writes, editor links, the installer runtime check and
 both generated Go builds.

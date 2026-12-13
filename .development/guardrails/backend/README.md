@@ -10,7 +10,6 @@ backend/
     files/
       handler.go
       files.go
-      files_test.go
     archives/
       downloads.go
     containerio/
@@ -22,7 +21,10 @@ backend/
     internal/
       workspace/
         store.go
-        store_test.go
+tests/
+  backend/
+    internal/files/files_test.go
+    container/internal/workspace/store_test.go
 ```
 
 ## Packages
@@ -34,11 +36,11 @@ backend/
 - `go-format` Run gofmt on the reported file to keep Go source consistently formatted.
 - `go-syntax` Fix the Go syntax error so the checker can inspect declarations and imports.
 
-Keep a domain's types, handlers, operations, storage, errors and tests together.
+Keep a domain's types, handlers, operations, storage and errors together.
 For example, scheduled tasks might own tasks/task.go, tasks/handler.go and
 tasks/store.go. Split out a scheduler when it has a distinct job. A simple package
 can be one file. Keep interfaces with the consumer and methods with their type.
-Reserve the application-level tests/ directory for catalog and integration tests.
+Use the [application test tree](../application/README.md#tests) for every test.
 
 ## Executables
 
@@ -65,7 +67,15 @@ with a custom module, also run its own tests and vet from that module.
 
 ## Test coverage
 
-- `go-coverage` Include Go tests in each active build. Cover at least 50% of statements overall and 80% in changed blocks, measured separately for host and container.
+- `go-coverage` Mirror each active build’s Go packages under tests/backend/ with *_test.go files. Cover at least 50% of statements overall and 80% in changed blocks, measured separately for host and container.
 
-The static check requires a Go test file in each build. The full check measures
-[statement coverage](../coverage.md), including code called from other packages.
+Each test directory mirrors an existing package. For example, tests for
+`backend/internal/settings/` belong in `tests/backend/internal/settings/`.
+Keep the package name and import paths of the package being tested. The
+same SDK and host/container import boundaries apply to tests.
+
+`tools/marketplace check <id>` stages the Go tests beside their owners in
+the disposable core checkout before running vet and the Go test suite.
+This gives tests access to private functions without changing the source
+tree. Catalog tests stay in `tests/`. Use the marketplace runner to include
+all suites and measure [statement coverage](../coverage.md).

@@ -7,7 +7,7 @@ Every production module except the entry must use
 Name the feature in lowercase kebab case for the capability it provides.
 Use `shell/api.js` and `terminal/view.js` instead of `shellApi.js`,
 `terminalView.js` or `api/shell.js`. The scripts root contains only
-`main.js` and optionally `main.test.mjs`.
+`main.js`. Mirror the module paths in `tests/ui/scripts/`.
 
 ```text
 ui/
@@ -16,17 +16,20 @@ ui/
     editor/
       controller.js
       urls.js
-      urls.test.mjs
       window.js
     settings/
       api.js
       controller.js
       validation.js
-      validation.test.mjs
       view.js
   style/
     settings.css
-  tests/
+tests/
+  ui/
+    scripts/
+      main.test.mjs
+      editor/urls.test.mjs
+      settings/validation.test.mjs
     browser.test.mjs
 ```
 

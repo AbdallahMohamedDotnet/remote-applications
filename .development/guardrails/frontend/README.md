@@ -13,12 +13,12 @@ Use the [filename table](architecture.md#allowed-filenames) when adding modules.
 ## Modules
 
 - `ui-entry` Use ui/scripts/main.js with a single exported activate function and point ui.entry there when declared.
-- `ui-layout` Use `ui/scripts/<feature>/<role>.js` with a feature name and a standard filename from architecture.md. Keep only main.js and its unit test at the scripts root.
+- `ui-layout` Use `ui/scripts/<feature>/<role>.js` with a feature name and a standard filename from architecture.md. Keep only main.js at the scripts root.
 - `ui-wiring` Keep main.js focused on activation, registration and wiring. Move rendering, requests and helper declarations into feature modules.
 - `ui-syntax` Fix the JavaScript module syntax so the browser can load this file.
 - `ui-import` Use literal relative imports that resolve to shipped browser modules or JSON inside ui/. Remove private SPA, external URL and cross-application imports.
 - `ui-cycle` Break circular imports by passing dependencies or moving shared behavior to its owner.
-- `ui-test` Keep tests out of production dependencies. Place `<role>.test.mjs` beside its source. Put browser tests in ui/tests/ and harnesses in ui/tests/support/.
+- `ui-test` Keep tests out of production dependencies. Mirror production modules under tests/ui/scripts/ with .test.mjs files. Put browser tests in tests/ui/ and harnesses in tests/ui/support/.
 - `ui-vendor` Keep third-party code under ui/vendor/ with a LICENSE file alongside the distribution.
 
 ## Responsibilities
@@ -48,7 +48,7 @@ manually. A clean static report cannot verify interaction behavior.
 
 ## Test coverage
 
-- `ui-coverage` Include a sibling unit test suite and cover at least 50% of UI script lines overall and 80% of changed lines with Node tests.
+- `ui-coverage` Include a matching unit test suite under tests/ui/scripts/ and cover at least 50% of UI script lines overall and 80% of changed lines with Node tests.
 
 The static check requires unit test files. The full check measures
 [line coverage](../coverage.md), including scripts that tests never import.

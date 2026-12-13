@@ -144,7 +144,7 @@ memory, and uptime. Each has an independent **Refresh** action.
 | `backend/container/cmd/hello-remote-info/main.go` | The container program. Only `package main` and `func main()` are required. |
 | `backend/container/cmd/hello-remote-service/main.go` | Starts the command with the build version supplied by Remote. |
 | `backend/container/internal/greeting/` | Handles command dispatch, configuration, HTTP serving and health probes. |
-| `backend/container/internal/containerinfo/` | Container-only inspection code and tests. Remote packages and builds it without backend-owned shell. |
+| `backend/container/internal/containerinfo/` | Container-only inspection code. Remote packages and builds it without backend-owned shell. |
 | `application.json.service` | Command, environment mappings, process identity, restart policy, and systemd hardening. |
 | `infra/install.sh` | Idempotent service-account and persistent-state provisioning using platform-supplied install metadata. |
 | `skills/hello-remote-inspector/SKILL.md` | A project-scoped agent workflow that verifies the service and its runtime metadata. |
