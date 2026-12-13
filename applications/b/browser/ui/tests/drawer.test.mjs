@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import activate, { BrowserExtension } from '../scripts/main.js';
+import activate from '../scripts/main.js';
+import { socketUrl } from '../scripts/socketApi.js';
 
 const SETTINGS = 'project.settings.panel';
 
@@ -63,19 +64,19 @@ test('the display socket is Remote\'s relay for the project\'s running Browser, 
     { id: 'mysql1', applicationId: 'mysql', scope: 'project', status: 'running' },
     { id: 'b1', applicationId: 'browser', scope: 'project', status: 'running' },
   ]);
-  assert.equal(await BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', fetchJSON),
+  assert.equal(await socketUrl('browser', 'p1', 'https://remote.example', fetchJSON),
     'wss://remote.example/api/projects/p1/applications/b1/socket/ws');
-  assert.match(await BrowserExtension.socketUrl('browser', 'p1', 'http://127.0.0.1:8080', fetchJSON), /^ws:\/\/127\.0\.0\.1:8080\//, 'plain HTTP pages use ws:');
+  assert.match(await socketUrl('browser', 'p1', 'http://127.0.0.1:8080', fetchJSON), /^ws:\/\/127\.0\.0\.1:8080\//, 'plain HTTP pages use ws:');
 });
 
 test('without a running Browser in the project there is no socket', async () => {
-  await assert.rejects(BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', installs([])), /not running/);
+  await assert.rejects(socketUrl('browser', 'p1', 'https://remote.example', installs([])), /not running/);
   const denied = async () => ({ ok: false, status: 403 });
-  await assert.rejects(BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', denied), /403/);
+  await assert.rejects(socketUrl('browser', 'p1', 'https://remote.example', denied), /403/);
 });
 
 test('the rules panel uses the same relay at /instructions', async () => {
   const fetchJSON = installs([{ id: 'b1', applicationId: 'browser', scope: 'project', status: 'running' }]);
-  assert.equal(await BrowserExtension.socketUrl('browser', 'p1', 'https://remote.example', fetchJSON, 'instructions'),
+  assert.equal(await socketUrl('browser', 'p1', 'https://remote.example', fetchJSON, 'instructions'),
     'wss://remote.example/api/projects/p1/applications/b1/socket/instructions');
 });

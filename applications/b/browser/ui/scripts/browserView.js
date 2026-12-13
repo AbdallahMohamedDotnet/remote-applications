@@ -91,7 +91,7 @@ export class BrowserView {
     this.#status(this.#failures ? "Reconnecting" : "Connecting", false);
     try {
       // Loaded on first use, so Remote's page does not carry noVNC until then.
-      const [{ default: RFB }, url] = await Promise.all([import("./vendor/novnc/rfb.js"), this.#url()]);
+      const [{ default: RFB }, url] = await Promise.all([import("../vendor/novnc/rfb.js"), this.#url()]);
       if (this.#disposed || !this.#visible) return;
       const rfb = new RFB(this.#screen, url, { shared: true });
       // display.resizeToDrawer: the display takes this drawer's size, for
