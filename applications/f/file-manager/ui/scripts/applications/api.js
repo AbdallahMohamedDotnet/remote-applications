@@ -1,4 +1,4 @@
-import { CODE_SERVER } from "../config/files.js";
+import { CODE_SERVER } from "../files/config.js";
 
 /** Whether Code Server runs in the project, from Remote's own API. */
 export async function codeServerRunning(projectId, fetcher = fetch) {

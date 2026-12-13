@@ -1,5 +1,5 @@
-import { applicationOrigin, workspaceLocation } from "./applicationUrls.js";
-import { CODE_SERVER } from "../config/files.js";
+import { applicationOrigin, workspaceLocation } from "../workspace/urls.js";
+import { CODE_SERVER } from "../files/config.js";
 
 /** Code Server's address for a file, as its own opener builds it. */
 export function codeServerFileUrl(cwd, path, origin = window.location.origin) {

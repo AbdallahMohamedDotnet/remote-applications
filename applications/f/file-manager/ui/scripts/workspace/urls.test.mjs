@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { workspaceLocation } from "../scripts/api/applicationUrls.js";
-import activate from "../scripts/main.js";
+import { workspaceLocation } from "./urls.js";
+import activate from "../main.js";
 
 const cwd = "/var/lib/remote/projects/alpha/workspace/src";
 test("only a project workspace maps to the container's /workspace", () => {

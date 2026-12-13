@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createFileBrowser } from "../scripts/services/fileBrowserService.js";
+import { createFileBrowser } from "./service.js";
 
-import { createFileBrowserState } from "../scripts/state/fileBrowserState.js";
+import { createFileBrowserState } from "./state.js";
 
 const browserWith = (api, changed, download = () => {}) =>
   createFileBrowser(api, createFileBrowserState(changed), download);

@@ -1,4 +1,4 @@
-import { fileAction } from "./fileAction.js";
+import { fileAction } from "./model.js";
 
 // Each mounted drawer owns its latest Code Server check. A click stays
 // synchronous so the browser can still allow a new editor tab.

@@ -1,4 +1,4 @@
-import { ICONS, CATEGORY_META, CATEGORY_BY_EXTENSION, VIEWABLE } from "../config/files.js";
+import { ICONS, CATEGORY_META, CATEGORY_BY_EXTENSION, VIEWABLE } from "./config.js";
 
 const SEARCH_ICON = '<circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />';
 

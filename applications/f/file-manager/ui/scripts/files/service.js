@@ -1,4 +1,4 @@
-import { SEARCH_DEBOUNCE_MS } from "../config/files.js";
+import { SEARCH_DEBOUNCE_MS } from "./config.js";
 
 /** Coordinates requests and cancellation without owning presentation data. */
 export function createFileBrowser(api, store, download) {

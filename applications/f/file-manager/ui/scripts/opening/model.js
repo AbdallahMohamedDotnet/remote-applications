@@ -1,4 +1,4 @@
-import { VIEWABLE, DOWNLOADED } from "../config/files.js";
+import { VIEWABLE, DOWNLOADED } from "../files/config.js";
 
 function extension(path) {
   const name = path.slice(path.lastIndexOf("/") + 1);

@@ -1,4 +1,4 @@
-import { ROOT_PREFETCH_MAX_AGE_MS } from "../config/files.js";
+import { ROOT_PREFETCH_MAX_AGE_MS } from "../files/config.js";
 
 // Fetches a project's workspace root while its chat is showing, so the Files
 // drawer has its tree the moment it finishes opening. Each listing is used by

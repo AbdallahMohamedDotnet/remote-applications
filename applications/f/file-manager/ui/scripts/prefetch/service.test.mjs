@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRootPrefetch, withPrefetchedRoot } from "../scripts/services/rootPrefetchService.js";
+import { createRootPrefetch, withPrefetchedRoot } from "./service.js";
 
 test("a showing chat fetches its root once per window and one drawer uses it", async () => {
   let clock = 0;

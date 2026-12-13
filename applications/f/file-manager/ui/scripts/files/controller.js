@@ -1,4 +1,4 @@
-import { REFRESH_ICON } from "../config/drawer.js";
+import { REFRESH_ICON } from "../drawer/config.js";
 
 // Paths come from the project container's listings, so a click is checked
 // before it reaches an opener.

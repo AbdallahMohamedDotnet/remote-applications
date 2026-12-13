@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { codeServerFileUrl, scratchFileUrl } from "../scripts/api/fileUrls.js";
-import { codeServerRunning } from "../scripts/api/projectApplicationsApi.js";
-import { fileAction } from "../scripts/services/fileAction.js";
+import { codeServerFileUrl, scratchFileUrl } from "./urls.js";
+import { codeServerRunning } from "../applications/api.js";
+import { fileAction } from "./model.js";
 
 const origin = "https://remote.example.com";
 
-// Expected links are the ones Code Server's ui/scripts/editorUrls.js
+// Expected links are the ones Code Server's ui/scripts/editor/urls.js
 // fileIdeUrl builds. Code Server is a separate application, so its output is
 // pinned here instead of imported.
 test("Code Server file links match the ones Code Server builds", () => {

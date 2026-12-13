@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createFileOpeningService } from "../scripts/services/fileOpeningService.js";
-import { createRemoteFilesApi } from "../scripts/api/remoteFilesApi.js";
-import { createFileUrls } from "../scripts/api/fileUrls.js";
+import { createFileOpeningService } from "./service.js";
+import { createRemoteFilesApi } from "./api.js";
+import { createFileUrls } from "./urls.js";
 
 const context = {
   chatId: "c1",
