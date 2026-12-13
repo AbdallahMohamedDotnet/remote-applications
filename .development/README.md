@@ -12,6 +12,12 @@ defines the platform contract. These guides define conventions for this marketpl
 | [Frontend](guardrails/frontend/README.md) | Extension modules, activation, disposal and styling |
 | [Infrastructure](guardrails/infrastructure/README.md) | Install, upgrade and removal scripts |
 
+## Work on one application
+
+Use [Git sparse checkout](setup/README.md#work-on-one-application) to fetch
+just your app and its development tools. Include the app id in local checks
+and when pruning. CI checks the full catalog.
+
 ## Before handoff
 
 From the repository root, replace browser with your application id.
@@ -23,8 +29,9 @@ tools/marketplace check browser
 
 The first command needs Go and Node only. The second includes the first,
 validates the package with Remote and runs the application's tests. Omit
-the id to check the entire catalog. Use the [QA guide](qa/README.md) for
-runtime changes. Report the checks you ran and anything left unverified.
+the id in a full checkout to check the entire catalog. Use the
+[QA guide](qa/README.md) for runtime changes. Report the checks you ran
+and anything left unverified.
 
 ## Develop on your own server
 

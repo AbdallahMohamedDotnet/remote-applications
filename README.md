@@ -23,13 +23,13 @@ cannot be changed.
 
 ## Check locally (optional)
 
-Pull requests are checked automatically. To run the same checks first (needs Git, Bash, jq, Go
-and Node.js):
+Working on one application? Follow the [sparse checkout guide](.development/setup/README.md#work-on-one-application)
+to fetch only the application and tools you need. After setup, run the checks
+with your application id.
 
 ```sh
-tools/marketplace architecture <id>
-git clone https://github.com/futrx-com/remote.futrx .core
-tools/marketplace check <id>
+tools/marketplace architecture code-server
+tools/marketplace check code-server
 ```
 
 ## Develop on your own QA server
@@ -40,11 +40,11 @@ server without committing, publishing a release or rebuilding Remote.
 
 ```sh
 tools/qa-push --status
-tools/qa-push browser
-tools/qa-push --restore browser
+tools/qa-push code-server
+tools/qa-push --restore code-server
 ```
 
-Replace browser with your application id. The first push saves any existing
+Replace `code-server` with your application id. The first push saves any existing
 release and restarts Remote. Repeat the push after edits. UI and host backend
 changes normally update in place. Restore when finished.
 

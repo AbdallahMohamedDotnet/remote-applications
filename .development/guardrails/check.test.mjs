@@ -72,7 +72,7 @@ function fixture(t) {
     return JSON.parse(readFileSync(report)).problems;
   }
   const git = (...args) => execFileSync("git", args, { cwd });
-  return { app, run, setBaseline, git };
+  return { app, run, setBaseline, git, put, cwd };
 }
 
 test("complete packages pass and static checks never execute UI modules", (t) => {
@@ -135,4 +135,47 @@ test("check-pr rejects a manually added allowance even when no app changed", (t)
   assert.equal(run("architecture", 1)[0].rule, "stale");
   assert.deepEqual(run("architecture demo --prune", 0), []);
   assert.deepEqual(run("check-pr HEAD", 0), []);
+});
+
+test("sparse checks preserve exceptions for omitted applications", (t) => {
+  const { put, git, setBaseline, run, cwd } = fixture(t);
+  const other = {
+    file: "applications/b/book/README.md",
+    rule: "readme",
+    code: "README.md",
+  };
+  put(other.file, "");
+  put(
+    "applications/b/book/application.json",
+    JSON.stringify({ id: "book", version: "1" }),
+  );
+  setBaseline([other]);
+  git("init", "-q");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=test@example.invalid",
+    "commit",
+    "-qm",
+    "base",
+  );
+  git("sparse-checkout", "set", ".development", "tools", "applications/d/demo");
+
+  assert.deepEqual(run("architecture demo --prune", 0), []);
+  const result = spawnSync("tools/marketplace", ["architecture", "--prune"], {
+    cwd,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /sparse checkout/);
+  git(
+    "diff",
+    "--exit-code",
+    "--",
+    ".development/guardrails/architecture-baseline.json",
+  );
+  git("sparse-checkout", "disable");
+  assert.deepEqual(run("architecture", 0), []);
 });

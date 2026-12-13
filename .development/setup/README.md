@@ -1,26 +1,72 @@
 # Local setup
 
-Use Linux with Git, Bash, jq, GNU core utilities, Node.js 22 and Go.
+Use Linux with a recent Git, Bash, jq, GNU core utilities, Node.js 22 and Go.
 The architecture checker needs Go 1.22 or later. For application checks
 use the Go version requested by Remote's backend/go.mod. No npm install is
 required for the guardrails.
 
+## Work on one application
+
+You can develop, test and push one application to QA without downloading
+the other applications. For example, to work on Code Server, run these
+commands from the parent directory where you want the checkout. Use your
+fork's URL if you plan to submit changes.
+
 ```sh
-tools/marketplace architecture
-git clone --branch main https://github.com/futrx-com/remote.futrx .core
-tools/marketplace check hello-remote
+git clone --filter=blob:none --sparse https://github.com/futrx-com/remote-applications.git
+cd remote-applications
+git sparse-checkout set .development tools applications/c/code-server
+tools/marketplace architecture code-server
 ```
 
-Use a dedicated .core checkout. The package check replaces the corresponding
-application directory inside that checkout to run Go tests in Remote's
-catalog module. Set CORE to an alternate disposable checkout if needed.
-Keep it up to date with main to match CI.
+The partial clone fetches file contents on demand when the Git server supports
+filtering. Sparse checkout keeps root files, the development guides, the tools
+and your selected application in the working tree. For another application,
+replace `applications/c/code-server` with `applications/<first letter>/<id>`
+and use that id in the commands below.
 
-For a pull request, fetch the base branch and run
-`tools/marketplace check-pr origin/main`. In a fork, use the upstream
-base ref and remember that published version tags are queried on origin.
-Use check with the app id for uncommitted changes.
+## Run the application tests
+
+The architecture check works without Remote. For the loader, Go and Node
+tests, prepare a dedicated Remote checkout once. Only its catalog and backend
+are needed. Run these commands from the remote-applications root.
+
+```sh
+git clone --filter=blob:none --sparse --depth 1 --branch main https://github.com/futrx-com/remote.futrx.git .core
+git -C .core sparse-checkout set applications backend
+tools/marketplace check code-server
+```
+
+Keep editing in `applications/c/code-server/`. Repeat the last command after
+edits, including uncommitted changes. The check copies Go applications into
+`.core/applications/<id>/`, replacing any previous copy there. Use a disposable
+checkout. Set `CORE` to an alternate checkout if needed. Keep it up to date
+with main to match CI.
 
 For live testing, follow [Develop on your own QA server](../qa/README.md).
-Keep the connection file in the remote-applications root. The push tool
-uses .core for validation and sends only the selected app to the server.
+Keep the connection file in the remote-applications root and run
+`tools/qa-push code-server`. The push uses the same scoped checks.
+
+## Change the selection
+
+In an existing clone, save any work first. Use the same `git sparse-checkout set`
+command above to select one application. Use `add` to keep your current apps
+and include another one.
+
+```sh
+git sparse-checkout add applications/b/browser
+git sparse-checkout list
+tools/marketplace check browser
+```
+
+Always pass the application id for scoped checks and pruning, for example
+`tools/marketplace architecture code-server --prune`. For catalog-wide checks,
+restore the full marketplace working tree with `git sparse-checkout disable`.
+You can leave `.core` sparse.
+
+## Check a pull request
+
+CI runs the full catalog check. To reproduce it locally in a full marketplace
+checkout, fetch the base branch and run `tools/marketplace check-pr origin/main`.
+In a fork, use the upstream base ref and remember that published version tags
+are queried on origin. Use `tools/marketplace check <id>` for uncommitted changes.

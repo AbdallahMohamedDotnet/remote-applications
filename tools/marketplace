@@ -87,7 +87,15 @@ check_one() {
 	if [ -n "$(find "$dir" -name '*.go' -print -quit)" ]; then
 		rm -rf "$CORE/applications/$id"
 		cp -r "$dir" "$CORE/applications/$id"
-		(cd "$CORE" && go vet "./applications/$id/..." && go test "./applications/$id/...")
+		# Include the backend's own dependency checksums even if the catalog
+		# module hasn't caught up. Keep the workspace outside both modules.
+		(
+			cd "$CORE"
+			GOTOOLCHAIN=$(go env GOVERSION) go -C "$stage" work init "$PWD" "$PWD/backend"
+			export GOWORK="$stage/go.work"
+			go vet "./applications/$id/..."
+			go test "./applications/$id/..."
+		)
 	fi
 	local tests
 	mapfile -t tests < <(find "$dir" -name '*.test.mjs' | sort)
@@ -95,6 +103,17 @@ check_one() {
 }
 
 architecture() {
+	# Omitted files are invisible to the scanner. Never report or prune
+	# their baseline entries as if the contributor had deleted them.
+	if [[ $(git config --bool core.sparseCheckout || true) == true ]]; then
+		local scope=applications arg
+		for arg in "$@"; do
+			if [[ $arg =~ ^[a-z0-9][a-z0-9-]*$ ]]; then scope=$(app_dir "$arg"); fi
+		done
+		if git ls-files -t -- "$scope" | grep '^S ' >/dev/null; then
+			die "sparse checkout omits files under $scope. Check out the whole app and specify its id, or run git sparse-checkout disable for the full catalog."
+		fi
+	fi
 	node --experimental-vm-modules --no-warnings .development/guardrails/check.mjs "$@"
 }
 
