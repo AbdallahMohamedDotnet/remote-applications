@@ -48,8 +48,8 @@ ui/
   scripts/connection.js           attach, read loop, input batching, reconnect
   scripts/shellApi.js             backend routes
   scripts/reconnect.js            retry policy
-  style/                         xterm.css and the drawer's scoped styles
-  vendor/                        xterm.js and its add-ons
+  style/                         the drawer's scoped styles
+  vendor/                        xterm.js, its stylesheet and add-ons
 ```
 
 ## How the shell is reached
@@ -153,7 +153,7 @@ needs a live Remote/LXD installation.
 
 `ui/vendor/` holds unmodified ESM builds of `@xterm/xterm` 6.0.0,
 `@xterm/addon-fit` 0.11.0 and `@xterm/addon-search` 0.16.0 under their MIT
-license (`ui/vendor/LICENSE`), with xterm's stylesheet at `ui/style/xterm.css`.
+license (`ui/vendor/LICENSE`), with xterm's stylesheet at `ui/vendor/xterm.css`.
 To update them, copy `lib/*.mjs` and `css/xterm.css` from the npm packages and
 bump `version` in `application.json`.
 

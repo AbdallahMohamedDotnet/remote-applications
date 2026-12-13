@@ -41,7 +41,7 @@ func TestTerminalKeepsShellsInTheContainerWithoutAPort(t *testing.T) {
 		t.Fatal("installer must build the terminal command")
 	}
 	if app.UI == nil || app.UI.Entry != "scripts/main.js" ||
-		!slices.Equal(app.UI.Styles, []string{"style/xterm.css", "style/terminal.css"}) {
+		!slices.Equal(app.UI.Styles, []string{"vendor/xterm.css", "style/terminal.css"}) {
 		t.Fatalf("expected drawer UI with xterm's stylesheet first: %+v", app.UI)
 	}
 }

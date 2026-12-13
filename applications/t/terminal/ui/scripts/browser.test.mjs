@@ -7,7 +7,7 @@ const base = process.env.FUTRX_TERMINAL_URL;
 
 const HARNESS = `<!doctype html>
 <html><head>
-<link rel="stylesheet" href="/ui/style/xterm.css">
+<link rel="stylesheet" href="/ui/vendor/xterm.css">
 <link rel="stylesheet" href="/ui/style/terminal.css">
 </head><body style="margin:0;background:#141519">
 <div id="drawer" style="width:560px;height:420px"></div>
