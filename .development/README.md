@@ -79,7 +79,10 @@ loader, Go checks, UI tests and coverage. CI enables Chromium and also runs
 the guardrail, reporter and QA workflow tests.
 
 The [reporter](../.github/workflows/ci-report.yml) runs on a separate runner
-using code from `main`. Validation has read-only access. The reporter checks
+using code from `main`. Same-repository PRs invoke it directly and use a
+pinned snapshot during rollout if the base lacks the reporter. Fork PRs use
+`workflow_run` after the reporter lands on `main`. Validation has read-only
+access. The reporter checks
 the PR is still open against `main` at the validated commit before posting.
 It keeps up to 25 active inline comments, updates one summary for remaining
 findings and links to the full report. Fixed threads resolve automatically
