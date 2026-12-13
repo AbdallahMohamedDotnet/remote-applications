@@ -3,7 +3,7 @@
   "name": "Git History",
   "description": "Review commits and patches in a project workspace and switch a repository to an earlier commit.",
   "category": "development",
-  "version": "1",
+  "version": "2",
   "icon": "clock",
   "scopes": ["project", "global"],
   "uninstall": "infra/uninstall.sh",

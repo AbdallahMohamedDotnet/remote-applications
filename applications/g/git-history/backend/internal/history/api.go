@@ -1,7 +1,7 @@
-// Package api serves Git History's repository routes. Each route runs the
+// Package history serves Git History's repository routes. Each route runs the
 // container program once; Remote's project routes have already checked that
 // the caller is a member of this installation's project.
-package api
+package history
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"futrx.local/catalog/applications/git-history/backend/config"
-	"futrx.local/catalog/applications/git-history/backend/containerio"
+	"futrx.local/catalog/applications/git-history/backend/internal/config"
+	"futrx.local/catalog/applications/git-history/backend/internal/containerio"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )

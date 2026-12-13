@@ -3,12 +3,12 @@
 package main
 
 import (
-	appAPI "futrx.local/catalog/applications/git-history/backend/api"
-	"futrx.local/catalog/applications/git-history/backend/containerio"
+	"futrx.local/catalog/applications/git-history/backend/internal/containerio"
+	"futrx.local/catalog/applications/git-history/backend/internal/history"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications/rpc"
 )
 
 func main() {
-	rpc.Serve(appAPI.New(containerio.Run))
+	rpc.Serve(history.New(containerio.Run))
 }

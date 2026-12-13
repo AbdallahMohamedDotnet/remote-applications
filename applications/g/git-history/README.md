@@ -44,12 +44,12 @@ repository or commit Git History will not act on answers `400`.
 ### Host backend layers
 
 - `backend/main.go` composes the API with the container runner.
-- `backend/api/` validates input sizes, runs one container command per
+- `backend/internal/history/` validates input sizes, runs one container command per
   request, and re-encodes the answer through typed values rather than passing
   container output through.
-- `backend/containerio/` runs `lxc exec`, writes the request on stdin, bounds
+- `backend/internal/containerio/` runs `lxc exec`, writes the request on stdin, bounds
   stdout at 16 MiB and stderr at 4 KiB, and maps exit statuses to errors.
-- `backend/config/` holds the program path, deadlines, and input bounds.
+- `backend/internal/config/` holds the program path, deadlines, and input bounds.
 
 The manifest sets `backend.background`, so Remote restores a running copy's
 backend when the server starts instead of on the first call. Every project
