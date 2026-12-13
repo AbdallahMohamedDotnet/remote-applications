@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { checkUI } from "./frontend/check.mjs";
+import { checkScriptBoundary } from "./script-boundaries.mjs";
 import { checkScript } from "./infrastructure/check.mjs";
 import { pathToFileURL } from "node:url";
 
@@ -85,6 +86,8 @@ function checkApplication(dir, name, go, add) {
     container = false;
   for (const file of files) {
     const rel = file.slice(dir.length + 1);
+    if (rel.startsWith("infra/") || rel.startsWith("backend/"))
+      checkScriptBoundary(file, rel, add);
     if (file.endsWith(".go")) {
       go.push(file);
       if (rel.startsWith("backend/container/")) {

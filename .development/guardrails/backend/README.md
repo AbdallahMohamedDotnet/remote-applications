@@ -27,6 +27,7 @@ backend/
 
 ## Packages
 
+- `backend-language` Write backend implementations in Go. Move browser code to ui/ and run container operations through a Go command under backend/container/cmd/. Keep executable scripts out of backend/, including embedded JavaScript.
 - `private-package` Put implementation packages under `backend/internal/<domain>` or `backend/container/internal/<domain>` so Go keeps them private.
 - `package-name` Name each internal package after its directory. External tests may append `_test`.
 - `domain` Name a package for what it owns. Replace util, utils, helper, helpers, common, models and shared with a specific responsibility.

@@ -179,3 +179,74 @@ test("sparse checks preserve exceptions for omitted applications", (t) => {
   git("sparse-checkout", "disable");
   assert.deepEqual(run("architecture", 0), []);
 });
+
+test("script boundaries cover host, container and infrastructure at any depth", (t) => {
+  const { app, run } = fixture(t);
+  const scripts = [
+    "backend/internal/containerio/write-settings.js",
+    "backend/container/internal/settings/migrate.ts",
+    "backend/internal/settings/save.sh",
+    "infra/migrate-settings.cjs",
+    "infra/nested/payload.test.mjs",
+    "infra/deep/client.JSX",
+    "infra/tool.CTS",
+    "infra/index.tsx",
+  ];
+  for (const path of scripts) app(path, "throw Error('never run')");
+  app("tests/install.test.mjs", "throw Error('never run')");
+  app("infra/settings.json", '{"extensions": ["editor.js"]}');
+  app("backend/internal/config/default.md", "Example: node -e 'example()'");
+  app("backend/internal/config/settings.json", "{}");
+  const failures = run("architecture demo", 1);
+  assert.deepEqual(
+    failures.map((p) => p.file).sort(),
+    scripts.map((path) => "applications/d/demo/" + path).sort(),
+  );
+  for (const p of failures) {
+    assert.equal(
+      p.rule,
+      p.file.includes("/backend/") ? "backend-language" : "infra-javascript",
+    );
+    assert.ok(
+      readFileSync(p.guardrail.path, "utf8").includes(p.guardrail.quote),
+    );
+  }
+});
+
+test("infrastructure rejects executable JavaScript even without a JS suffix", (t) => {
+  const { app, run } = fixture(t);
+  const bash = "#!/bin/bash\nset -euo pipefail\n";
+  app("infra/install.sh", bash + "node --version\n# node -e 'comment'\n");
+  assert.deepEqual(run("architecture demo", 0), []);
+  app(
+    "infra/remote-open.html",
+    "<title>Editor</title>\n<script type=module>open()</script>",
+  );
+  app("infra/cli", "#!/usr/bin/env -S node --no-warnings\n");
+  app("infra/install.sh", bash + "node -e 'run()'");
+  app("infra/preinstall.sh", bash + "node --eval='run()'");
+  app("infra/post.sh", bash + "node - <<'JS'\nrun()\nJS");
+  app("infra/module.sh", bash + "node --input-type=module -e 'run()'");
+  app("infra/probe.sh", bash + '"$node_binary" -p process.versions.node');
+  const failures = run("architecture demo", 1);
+  assert.ok(failures.every((p) => p.rule === "infra-javascript"));
+  assert.deepEqual(failures.map((p) => p.line).sort(), [1, 2, 3, 3, 3, 3, 3]);
+});
+
+test("architecture inspects packaged installer scripts even when source was removed", (t) => {
+  const { app, run, cwd } = fixture(t);
+  const dir = join(cwd, "applications/d/demo");
+  function pack(file, content) {
+    app(file, content);
+    execFileSync("tar", ["-czf", "infra/payload.tar.gz", file], { cwd: dir });
+    rmSync(join(dir, file));
+  }
+  pack("infra/cli", "#!/bin/bash\nset -euo pipefail\n");
+  assert.deepEqual(run("architecture demo", 0), []);
+  pack("infra/migration.CJS", "migrate()");
+  assert.equal(run("architecture demo", 1)[0].rule, "infra-javascript");
+  pack("infra/open.html", "<script>open()</script>");
+  assert.equal(run("architecture demo", 1)[0].rule, "infra-javascript");
+  app("infra/payload.tar.gz", "broken");
+  assert.equal(run("architecture demo", 1)[0].rule, "infra-payload");
+});

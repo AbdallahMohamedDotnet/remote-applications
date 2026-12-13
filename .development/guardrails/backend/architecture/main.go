@@ -105,6 +105,10 @@ func check(file string, src []byte) []problem {
 		report(f.Package, "private-package", "package "+f.Name.Name)
 	}
 
+	if within(dir, "backend") {
+		checkScriptCommands(f, report)
+	}
+
 	own := catalog + id + "/backend"
 	for _, spec := range f.Imports {
 		name, _ := strconv.Unquote(spec.Path.Value)
@@ -155,4 +159,35 @@ func checkExecutable(f *ast.File, file string, command bool, report func(token.P
 	if file == "main.go" && !hasMain {
 		report(f.Package, "entry", "missing func main")
 	}
+}
+
+// Check literal arguments even when the runtime is reached through lxc exec.
+func checkScriptCommands(f *ast.File, report func(token.Pos, string, string)) {
+	argument := func(expr ast.Expr) string {
+		if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			value, _ := strconv.Unquote(lit.Value)
+			return value
+		}
+		return ""
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		fn, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || (fn.Sel.Name != "Command" && fn.Sel.Name != "CommandContext") {
+			return true
+		}
+		for i := 1; i < len(call.Args); i++ {
+			switch runtime := path.Base(argument(call.Args[i-1])); runtime {
+			case "node", "nodejs", "bun", "deno":
+				switch flag := argument(call.Args[i]); flag {
+				case "-e", "--eval", "-p", "--print", "eval":
+					report(call.Args[i-1].Pos(), "backend-language", runtime+" "+flag)
+				}
+			}
+		}
+		return true
+	})
 }

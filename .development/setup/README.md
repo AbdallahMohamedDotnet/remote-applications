@@ -1,6 +1,6 @@
 # Local setup
 
-Use Linux with a recent Git, Bash, jq, GNU core utilities, Node.js 22 and Go.
+Use Linux with a recent Git, Bash, jq, GNU core utilities, tar, gzip, Node.js 22 and Go.
 The architecture checker needs Go 1.22 or later. For application checks
 use the Go version requested by Remote's backend/go.mod. No npm install is
 required for the guardrails.

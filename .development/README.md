@@ -27,8 +27,9 @@ tools/marketplace architecture browser
 tools/marketplace check browser
 ```
 
-The first command needs Go and Node only. The second includes the first,
-validates the package with Remote and runs the application's tests. Omit
+The first command uses Go and Node, plus tar and gzip for apps with an installer
+archive. The second runs the architecture check, validates the package with
+Remote and runs the application's tests. Omit
 the id in a full checkout to check the entire catalog. Use the
 [QA guide](qa/README.md) for runtime changes. Report the checks you ran
 and anything left unverified.
