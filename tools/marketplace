@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Marketplace tooling shared by CI and contributors.
 #
-#   tools/marketplace architecture [id] [--all] [--prune]
+#   tools/marketplace architecture [id] [--all] [--prune] [--coverage]
 #   tools/marketplace check <id>...          validate applications
 #   tools/marketplace check-pr <base-ref>    validate what a pull request changes
 #   tools/marketplace plan [<id>]            print applications whose current version is unpublished
@@ -57,7 +57,7 @@ validate_catalog() {
 	(cd "$CORE/backend" && go run ./cmd/marketplace-validate "$1")
 }
 
-check_one() {
+check_one() (
 	local id=$1 dir manifest
 	dir=$(app_dir "$id")
 	manifest=$dir/application.json
@@ -80,6 +80,7 @@ check_one() {
 	[ -d "$CORE/backend" ] || die "Remote core checkout not found at $CORE"
 	local stage
 	stage=$(mktemp -d)
+	trap 'rm -rf -- "$stage"' EXIT
 	mkdir -p "$stage/applications"
 	cp -r "$dir" "$stage/applications/$id"
 	validate_catalog "$stage" || die "$id: rejected by Remote's application loader"
@@ -94,13 +95,25 @@ check_one() {
 			GOTOOLCHAIN=$(go env GOVERSION) go -C "$stage" work init "$PWD" "$PWD/backend"
 			export GOWORK="$stage/go.work"
 			go vet "./applications/$id/..."
-			go test "./applications/$id/..."
+			local flags=()
+			if [[ -d applications/$id/backend ]]; then
+				flags=(-covermode=set -coverpkg="./applications/$id/backend/..." -coverprofile="$stage/go.cover")
+			fi
+			go test "${flags[@]}" "./applications/$id/..."
 		)
 	fi
-	local tests
+	local tests flags=()
 	mapfile -t tests < <(find "$dir" -name '*.test.mjs' | sort)
-	((${#tests[@]} == 0)) || node --test "${tests[@]}"
-}
+	if ((${#tests[@]})); then
+		if [[ -d $dir/ui/scripts ]]; then
+			flags=(--experimental-test-coverage --test-coverage-include="$dir/ui/scripts/**/*.js"
+				--test-reporter=spec --test-reporter-destination=stdout
+				--test-reporter=lcov --test-reporter-destination="$stage/ui.lcov")
+		fi
+		node "${flags[@]}" --test "${tests[@]}"
+	fi
+	node .development/guardrails/coverage.mjs "$dir" "$stage" "${COVERAGE_BASE:-HEAD}"
+)
 
 architecture() {
 	# Omitted files are invisible to the scanner. Never report or prune
@@ -145,7 +158,7 @@ cmd_check_pr() {
 	if [ -n "$(git diff --name-only "$base"...HEAD -- "$(app_dir "$ids")")" ] && published "$ids"; then
 		die "$ids@$(version "$ids") is already published; bump version in application.json"
 	fi
-	check_one "$ids"
+	COVERAGE_BASE="$ancestor" check_one "$ids"
 }
 
 cmd_plan() {
@@ -226,7 +239,21 @@ cmd_publish() {
 }
 
 case ${1:-} in
-architecture) shift; architecture "$@" ;;
+architecture)
+	shift
+	args=() ids=() measure=false
+	for arg in "$@"; do
+		case $arg in
+		--coverage) measure=true ;;
+		--*) args+=("$arg") ;;
+		*) args+=("$arg"); ids+=("$arg") ;;
+		esac
+	done
+	architecture "${args[@]}"
+	if $measure; then
+		if ((${#ids[@]} == 0)); then mapfile -t ids < <(all_ids); fi
+		for id in "${ids[@]}"; do check_one "$id"; done
+	fi ;;
 check) shift; cmd_check "$@" ;;
 check-pr) shift; cmd_check_pr "$@" ;;
 plan) shift; cmd_plan "$@" ;;

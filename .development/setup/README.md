@@ -46,6 +46,11 @@ edits, including uncommitted changes. The check copies Go applications into
 checkout. Set `CORE` to an alternate checkout if needed. Keep it up to date
 with main to match CI.
 
+The full check prints [coverage](../guardrails/coverage.md) for each build
+and the UI. To include committed edits on a local branch, use
+`COVERAGE_BASE=$(git merge-base HEAD origin/main) tools/marketplace check code-server`.
+This also works in a single-app sparse checkout.
+
 For live testing, follow [Develop on your own QA server](../qa/README.md).
 Keep the connection file in the remote-applications root and run
 `tools/qa-push code-server`. The push uses the same scoped checks.

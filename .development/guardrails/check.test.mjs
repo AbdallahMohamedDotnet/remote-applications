@@ -58,6 +58,10 @@ function fixture(t) {
   );
   app("README.md", "Demo");
   app("ui/scripts/main.js", "export default function activate(){}");
+  app(
+    "ui/scripts/main.test.mjs",
+    "import test from 'node:test'; test('activate', () => {});",
+  );
   function run(args, status) {
     const report = join(cwd, "report.json");
     rmSync(report, { force: true });
@@ -67,6 +71,9 @@ function fixture(t) {
       env: {
         ...process.env,
         ARCHITECTURE_BASE: "",
+        CORE: join(cwd, ".core"),
+        NODE_TEST_CONTEXT: undefined,
+        COVERAGE_BASE: "",
         ARCHITECTURE_REPORT: report,
       },
     });
@@ -80,6 +87,7 @@ function fixture(t) {
 test("complete packages pass and static checks never execute UI modules", (t) => {
   const { app, run } = fixture(t);
   app("backend/internal/demo/demo.go", "package demo\n");
+  app("backend/internal/demo/demo_test.go", "package demo\n");
   app("backend/main.go", "package main\n\nfunc main() {}\n");
   app(
     "ui/scripts/main.js",
@@ -107,6 +115,7 @@ test("reports include guide quotes and offending lines", (t) => {
   const problems = run("architecture", 1);
   assert.deepEqual(problems.map((p) => p.rule).sort(), [
     "download-pipe",
+    "go-coverage",
     "readme",
     "strict-shell",
     "ui-import",
@@ -485,6 +494,7 @@ test("Terminal's feature layout, unit tests and Chromium harness pass", (t) => {
 
 test("a broken fixture must trigger every documented architecture rule", (t) => {
   const { app, run, cwd } = fixture(t);
+  rmSync(join(cwd, "applications/d/demo/ui/scripts/main.test.mjs"));
   app("application.json", JSON.stringify({ id: "wrong", version: 1 }));
   app("README.md", "");
   app("stray.txt", "");
@@ -528,7 +538,10 @@ import (
   app("ui/views/panel.html", "<button style='color:red'></button>");
   const rules = new Set();
   for (const area of ["application", "backend", "frontend", "infrastructure"]) {
-    const guide = readFileSync(`.development/guardrails/${area}/README.md`, "utf8");
+    const guide = readFileSync(
+      `.development/guardrails/${area}/README.md`,
+      "utf8",
+    );
     for (const [, id] of guide.matchAll(/^- `([^`]+)` /gm)) rules.add(id);
   }
   assert.deepEqual(
@@ -611,4 +624,109 @@ test("simple aliases cannot move backend calls into views or state", (t) => {
       .sort(),
     ["ui-api", "ui-state", "ui-view"],
   );
+});
+
+test("each build needs tests, and a Chromium harness cannot replace UI units", (t) => {
+  const { app, cwd, run } = fixture(t);
+  rmSync(join(cwd, "applications/d/demo/ui/scripts/main.test.mjs"));
+  app("ui/tests/browser.test.mjs", "import 'node:test'");
+  const main = "package main\n\nfunc main() {}\n";
+  app("backend/main.go", main);
+  app("backend/container/cmd/demo/main.go", main);
+  app("tests/catalog_test.go", "package tests\n");
+  assert.deepEqual(
+    run("architecture demo", 1).map((p) => p.code),
+    ["missing host tests", "missing container tests", "missing UI tests"],
+  );
+  app("backend/main_test.go", "package main\n");
+  assert.deepEqual(
+    run("architecture demo", 1).map((p) => p.code),
+    ["missing container tests", "missing UI tests"],
+  );
+});
+
+test("full checks reject untested new code, including untracked UI modules and committed PRs", (t) => {
+  const { app, put, run, git } = fixture(t);
+  // A local loader stub keeps this fixture independent of a Remote checkout.
+  put(".core/backend/go.mod", "module fixture.test/backend\n\ngo 1.22\n");
+  put(
+    ".core/backend/cmd/validate-catalog/main.go",
+    "package main\nfunc main() {}\n",
+  );
+  app(
+    "ui/scripts/main.js",
+    [
+      "import { value } from './example/state.js';",
+      "export default function activate(remote) {",
+      "  remote.ui.register(value);",
+      "}",
+    ].join("\n"),
+  );
+  app("ui/scripts/example/state.js", "export const value = 42;\n");
+  app(
+    "ui/scripts/main.test.mjs",
+    [
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "import activate from './main.js';",
+      "test('registers value', () => activate({ui: {register: v => assert.equal(v, 42)}}));",
+    ].join("\n"),
+  );
+  git("init", "-q");
+  git("remote", "add", "origin", ".");
+  const commit = () => {
+    git(
+      "add",
+      "applications",
+      ".development/guardrails/architecture-baseline.json",
+    );
+    git(
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "test",
+    );
+  };
+  commit();
+  assert.deepEqual(run("architecture demo --coverage", 0), []);
+  app("ui/scripts/example/model.js", "export const extra = 1;\n");
+  // Overall 5/6 passes. The new, never-imported module alone must fail.
+  for (const command of ["check demo", "check-pr HEAD^"]) {
+    if (command.startsWith("check-pr")) commit();
+    const [failure, ...others] = run(command, 1);
+    assert.deepEqual(others, []);
+    assert.equal(failure.rule, "ui-coverage");
+    assert.equal(
+      failure.file,
+      "applications/d/demo/ui/scripts/example/model.js",
+    );
+    assert.equal(failure.line, 1);
+    assert.match(failure.code, /changed: 0.00%.*0\/1/);
+    assert.match(failure.guardrail.quote, /80%/);
+  }
+  app(
+    "ui/scripts/example/model.test.mjs",
+    [
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "import { extra } from './model.js';",
+      "test('extra', () => assert.equal(extra, 1));",
+    ].join("\n"),
+  );
+  assert.deepEqual(run("check-pr HEAD^", 0), []);
+  app(
+    "ui/scripts/example/state.js",
+    [
+      "export const value = 42;",
+      "export function unused() {",
+      "  return 7;",
+      "}",
+    ].join("\n"),
+  );
+  const [uncovered] = run("check demo", 1);
+  assert.equal(uncovered.rule, "ui-coverage");
+  assert.match(uncovered.code, /changed: .*\/3,/);
 });

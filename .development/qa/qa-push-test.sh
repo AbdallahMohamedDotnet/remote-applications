@@ -64,6 +64,7 @@ echo '{"id":"demo","version":"1"}' > "$live/application.json"
 echo '{"uploadedBy":"marketplace"}' > "$store/meta/demo.json"
 echo '{"id":"demo","version":"2"}' > "$app/application.json"
 echo 'export default function activate() {}' > "$app/ui/scripts/main.js"
+echo "import test from 'node:test'; test('activate', () => {});" > "$app/ui/scripts/main.test.mjs"
 git init -q
 git add applications
 git -c user.name=Fixture -c user.email=test@example.invalid commit -qm fixture

@@ -5,6 +5,11 @@ A unit test must match a sibling source file. For example, put
 `ui/scripts/main.test.mjs`. Use Node's test runner and inject the smallest
 required slice of the public extension API.
 
+The full check enforces [UI coverage](../coverage.md). Each new or changed
+script contributes to the changed-line total. Node measures code it runs
+directly. Keep browser interactions in Chromium and exercise the underlying
+logic in unit tests too.
+
 Browser tests belong at `ui/tests/browser.test.mjs` or
 `ui/tests/<feature>.browser.test.mjs`. Keep harness modules at
 `ui/tests/support/<name>.mjs`. Importing Playwright or Puppeteer from a unit

@@ -28,9 +28,11 @@ tools/marketplace check browser
 ```
 
 The first command uses Go, Node and npm, plus tar and gzip for apps with an installer
-archive. The second runs the architecture check, validates the package with
-Remote and runs the application's tests. Omit
-the id in a full checkout to check the entire catalog. Use the
+archive. It checks for test suites without executing application code. The
+second validates the package with Remote, runs the tests and enforces
+[coverage](guardrails/coverage.md) separately for host, container and UI.
+Each needs at least 50% overall and 80% on changed code.
+Omit the id in a full checkout to check the entire catalog. Use the
 [QA guide](qa/README.md) for runtime changes. Report the checks you ran
 and anything left unverified.
 

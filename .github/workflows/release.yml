@@ -52,6 +52,7 @@ jobs:
         env:
           FUTRX_BROWSER_TEST: "1"
           APPS: ${{ steps.plan.outputs.apps }}
+          COVERAGE_BASE: ${{ github.event.before }}
         run: |
           for id in $APPS; do
             tools/marketplace check "$id"

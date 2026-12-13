@@ -45,3 +45,10 @@ interactions, failure recovery and asynchronous cleanup. The checker parses
 source without running it. It sees direct calls and imports. Review aliases,
 computed property access, injected callbacks, generated markup and vendor code
 manually. A clean static report cannot verify interaction behavior.
+
+## Test coverage
+
+- `ui-coverage` Include a sibling unit test suite and cover at least 50% of UI script lines overall and 80% of changed lines with Node tests.
+
+The static check requires unit test files. The full check measures
+[line coverage](../coverage.md), including scripts that tests never import.

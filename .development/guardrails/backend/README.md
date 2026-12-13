@@ -62,3 +62,10 @@ marketplace's letter directory. The generated container module uses
 `futrx.local/catalog/applications/<id>/backend/container`. Never rely on the
 catalog test module making source visible across these builds. For a container
 with a custom module, also run its own tests and vet from that module.
+
+## Test coverage
+
+- `go-coverage` Include Go tests in each active build. Cover at least 50% of statements overall and 80% in changed blocks, measured separately for host and container.
+
+The static check requires a Go test file in each build. The full check measures
+[statement coverage](../coverage.md), including code called from other packages.
