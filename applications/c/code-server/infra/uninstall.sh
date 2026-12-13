@@ -8,7 +8,7 @@ if dpkg-query -W code-server >/dev/null 2>&1; then
     apt-get -o DPkg::Lock::Timeout=300 purge -y -qq code-server
 fi
 
-rm -f -- /usr/lib/code-server/remote-open.html
+rm -f -- /usr/local/bin/code-server-settings /usr/lib/code-server/remote-open.html
 
 rm -rf -- \
     /root/.config/code-server \
