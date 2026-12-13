@@ -108,8 +108,8 @@ The package follows the Hello Remote application structure:
 | --- | --- |
 | `application.json` | Declares installation, backend capabilities, lifecycle events, and the UI extension. |
 | `backend/main.go` | Connects the API, lifecycle publisher, and `Runtime.AgentTurns` through `ServeWithRuntime`. |
-| `backend/api/` | Validates tasks, persists state, calculates schedules, and manages execution. |
-| `backend/lifecycle/` | Publishes the `tasks.due` event. |
+| `backend/internal/tasks/` | Validates tasks, persists state, calculates schedules, and manages execution. |
+| `backend/internal/tasks/events.go` | Publishes the `tasks.due` event. |
 | `infra/` | Installs and packages the container CLI. |
 | `skills/` | Publishes the agent workflow for scheduling and completing tasks. |
 | `ui/` | Adds the chat-header Scheduled Tasks calendar icon with a small clock badge and task panel through the supported extension API. |

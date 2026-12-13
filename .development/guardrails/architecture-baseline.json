@@ -120,56 +120,6 @@
     "code": "package lifecycle"
   },
   {
-    "file": "applications/s/scheduled-tasks/backend/api/api.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/api/api_test.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/api/clock.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/api/cron.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/api/cron_test.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/api/execution.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/api/store.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/api/task.go",
-    "rule": "private-package",
-    "code": "package api"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/lifecycle/tasks.go",
-    "rule": "private-package",
-    "code": "package lifecycle"
-  },
-  {
-    "file": "applications/s/scheduled-tasks/backend/lifecycle/tasks_test.go",
-    "rule": "private-package",
-    "code": "package lifecycle"
-  },
-  {
     "file": "applications/t/terminal/backend/api/api.go",
     "rule": "private-package",
     "code": "package api"
