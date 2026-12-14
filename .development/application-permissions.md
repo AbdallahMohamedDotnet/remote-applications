@@ -5,8 +5,8 @@
 > fails `tools/marketplace check` and fails to install, because older Remote
 > loaders reject unknown manifest fields. Platform contract:
 > [26 — Application permissions](https://github.com/futrx-com/remote.futrx/blob/qa/docs/dev/installable-applications/26-application-permissions.md).
-> Implementation plan:
-> [docs/plans/2026-12-14-application-permissions.md](https://github.com/futrx-com/remote.futrx/blob/qa/docs/plans/2026-12-14-application-permissions.md).
+> Design, decisions and follow-ups:
+> [futrx-com/remote.futrx#531](https://github.com/futrx-com/remote.futrx/issues/531).
 
 This guide is the marketplace side of that contract. It covers:
 - what an author declares;
