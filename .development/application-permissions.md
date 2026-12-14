@@ -23,6 +23,8 @@ workflow are in
 
 ## Declare permissions
 
+Worked example: [Hello Remote](../applications/h/hello-remote/) declares `use`, `count-visits` and `inspect`. Its backend checks the last two with `Caller.Can`.
+
 Example for Terminal. This is illustrative only: Terminal keeps its
 `workspace.terminal.use` gate until Remote decides on a policy migration.
 
