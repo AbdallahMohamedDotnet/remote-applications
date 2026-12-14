@@ -122,8 +122,8 @@ Make these as separate tooling PRs, apart from any application release:
 1. **`tools/marketplace package`:** copy `permissions` into the index entry:
    `{id, name, description, category, version, file, sha256, permissions}`.
    The signed index then carries them, so Remote can show them for consent
-   before download. Remote does not read them from the index yet (Remote plan,
-   phase 2). Today administrators see the list after the package is fetched.
+   before download. Remote does not read them from the index yet
+   ([futrx-com/remote.futrx#531](https://github.com/futrx-com/remote.futrx/issues/531)). Today administrators see the list after the package is fetched.
 2. **CI policy:** `check-pr` labels any PR whose `permissions` differ from the
    previous published version, so reviewers see the change.
 3. **Adoption gate:** packages may use `permissions` only once the supporting
