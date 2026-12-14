@@ -48,7 +48,10 @@ func readServiceHealth(externalPort int) (serviceHealth, error) {
 	return health, nil
 }
 
-func (b *api) service(applications.Request) applications.Response {
+func (b *api) service(request applications.Request) applications.Response {
+	if !request.Caller.Can(actionInspect) {
+		return forbidden(actionInspect)
+	}
 	b.mu.Lock()
 	service := b.instance.Service
 	internalPort := b.instance.InternalPort

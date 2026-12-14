@@ -1,3 +1,6 @@
+import { refusalMessage } from "../permissions/model.js";
+import { renderPermissionList } from "../permissions/view.js";
+
 export function showPopupPending(body) {
   body.textContent = "Calling the backend…";
 }
@@ -26,7 +29,18 @@ export function mountPanelView(host, html, onGreet) {
   const message = host.querySelector("[data-hello-message]");
   const count = host.querySelector("[data-hello-count]");
   const button = host.querySelector("[data-hello-greet]");
+  const permissions = host.querySelector("[data-hello-permissions]");
   button.addEventListener("click", onGreet);
+
+  // The greet button is on only when the caller may count visits and no call is
+  // in flight. It starts off: the grants are not known yet.
+  let canCount = false;
+  let busy = false;
+  const sync = () => {
+    button.disabled = busy || !canCount;
+    button.title = canCount ? "" : "Requires the count-visits permission";
+  };
+  sync();
 
   return {
     showReply(reply) {
@@ -40,8 +54,19 @@ export function mountPanelView(host, html, onGreet) {
     showFailure(error) {
       message.textContent = `The backend did not answer: ${error.message}`;
     },
-    setBusy(busy) {
-      button.disabled = busy;
+    showDenied(error, action) {
+      message.textContent = refusalMessage(error, action);
+    },
+    showPermissions(states) {
+      renderPermissionList(permissions, states);
+    },
+    setCanCount(value) {
+      canCount = value;
+      sync();
+    },
+    setBusy(value) {
+      busy = value;
+      sync();
     },
     dispose() {
       button.removeEventListener("click", onGreet);

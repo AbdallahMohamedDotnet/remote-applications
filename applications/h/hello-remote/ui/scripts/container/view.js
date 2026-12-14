@@ -1,3 +1,5 @@
+import { INSPECT_ACTION } from "../permissions/config.js";
+import { refusalMessage } from "../permissions/model.js";
 import { formatBytes, formatDuration } from "./format.js";
 
 // Binds the container section of the panel template inside host.
@@ -31,6 +33,11 @@ export function createContainerView(host) {
     showFailure(error) {
       facts.hidden = true;
       status.textContent = `Container inspection failed: ${error.message}`;
+    },
+    showDenied(error) {
+      facts.hidden = true;
+      status.hidden = false;
+      status.textContent = refusalMessage(error, INSPECT_ACTION);
     },
   };
 }

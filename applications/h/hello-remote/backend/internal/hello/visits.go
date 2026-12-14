@@ -24,7 +24,10 @@ func (b *api) readVisits(applications.Request) applications.Response {
 	return applications.JSON(http.StatusOK, map[string]int{"visits": b.visits})
 }
 
-func (b *api) countVisit(applications.Request) applications.Response {
+func (b *api) countVisit(request applications.Request) applications.Response {
+	if !request.Caller.Can(actionCountVisits) {
+		return forbidden(actionCountVisits)
+	}
 	b.mu.Lock()
 	b.visits++
 	visits := b.visits

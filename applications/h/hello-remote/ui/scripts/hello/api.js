@@ -3,6 +3,7 @@
 export function createHelloApi(backend, target) {
   return {
     hello: () => backend.call("hello", target),
+    permissions: () => backend.call("permissions", target),
     countVisit: () => backend.call("visits", { ...target, method: "POST" }),
   };
 }

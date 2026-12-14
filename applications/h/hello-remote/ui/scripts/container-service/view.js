@@ -1,3 +1,5 @@
+import { INSPECT_ACTION } from "../permissions/config.js";
+import { refusalMessage } from "../permissions/model.js";
 import { portSummary } from "./format.js";
 
 // Binds the supervised service section of the panel template inside host.
@@ -26,6 +28,10 @@ export function createServiceView(host) {
     showFailure(error) {
       facts.hidden = true;
       status.textContent = `Service inspection failed: ${error.message}`;
+    },
+    showDenied(error) {
+      facts.hidden = true;
+      status.textContent = refusalMessage(error, INSPECT_ACTION);
     },
   };
 }

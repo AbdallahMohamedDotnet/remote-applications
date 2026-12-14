@@ -134,15 +134,58 @@ response. The container section reports
 its LXD name, hostname, operating system, kernel, architecture, CPU count, total
 memory, and uptime. Each has an independent **Refresh** action.
 
+## Permissions
+
+Hello Remote declares three [application permissions](../../../.development/application-permissions.md).
+Remote registers them as `app.hello-remote.<action>`. Every Hello Remote
+instance is a project instance (see the global-install note above), so all
+three are project-scoped. There is no `host-use`: no global instance exists to
+open.
+
+| Key | Scope | Default (baseline) | Effect |
+|---|---|---|---|
+| `app.hello-remote.use` | project | project members | Open Hello Remote in a project. Enforced by Remote on the UI extension and backend calls. |
+| `app.hello-remote.count-visits` | project | project members | Count a greeting visit. The backend checks `Caller.Can("count-visits")` on `POST visits`; without it the call is refused with 403 and the counter, its file and the `greetings.greeted` event are untouched. |
+| `app.hello-remote.inspect` | project | project members | Inspect the project container and the Hello Remote service. The backend checks `Caller.Can("inspect")` on `GET container` and `GET service`, before any `lxc exec`, port call or `inspections.container-inspected` event. |
+
+`GET permissions` returns `{"permissions": [...]}` from `Caller.Permissions`: a
+list of bare action names, empty (never `null`) when nothing is held. UI
+extensions are not given the caller's grants, so the panel reads them from this
+route, lists the three actions as granted or not granted, and disables the
+**Greet again** control without `count-visits`. Without `inspect` the two
+**Refresh** controls stay disabled, and the container and service sections are
+never requested, so a denied caller does not trigger refused calls. A refusal
+(`requires the "<action>" permission` from the backend, or Remote's
+`application permission denied`) is shown as "Not allowed", the control is
+turned off, and a refused count re-reads the grants. The greeting popup only
+calls `GET hello`, which never counts a visit, so it is unaffected.
+
+The baselines are `project-member`, which is who could use every route before.
+An administrator can deny an action per role or user in Remote's permissions
+screen.
+
+> **Adoption gate.** `permissions` needs the Remote release that includes
+> [futrx-com/remote.futrx#530](https://github.com/futrx-com/remote.futrx/pull/530).
+> Until it is published, `tools/marketplace check` against core `main` rejects
+> this package and Remote refuses to install it. Do not publish it before then.
+
+Upgrade notes: this version adds the three actions. They default to project
+members, so no one who could use Hello Remote loses access, and nothing
+narrows until an administrator adds a rule. Removing or renaming an action in
+a later version leaves rules for the old key inert. Hello Permissions
+(`applications/h/hello-permissions`) remains the worked example that also
+covers platform-scoped actions.
+
 ## Reading it
 
 | File | Shows |
 |---|---|
-| `application.json` | The application identity, both scopes, base image, real greeting input, port, service, install path, health check, host tool, two publishers, explicit UI mapping, and backend policy. |
+| `application.json` | The application identity, both scopes, base image, real greeting input, port, service, install path, health check, host tool, two publishers, three permissions, explicit UI mapping, and backend policy. |
 | `backend/main.go` | The required executable and composition root. It receives core-owned runtime capabilities and wires the API to the event publishers. |
 | `backend/internal/hello/api.go` | The host backend contract (`Describe`, `Init`, `Handle`) and request router. |
 | `backend/internal/hello/greeting.go`, `backend/internal/hello/visits.go` | Greeting and echo routes, the per-instance persistent counter, and the request-side business trigger for the greeting event. |
-| `backend/internal/hello/container.go`, `backend/internal/hello/service.go` | Bounded host calls into the installed inspection command and the proxied HTTP service. |
+| `backend/internal/hello/container.go`, `backend/internal/hello/service.go` | Bounded host calls into the installed inspection command and the proxied HTTP service, each gated by `inspect`. |
+| `backend/internal/hello/permissions.go` | The action names, the 403 refusal and the `GET permissions` route. |
 | `backend/internal/events/greetings.go` | The typed `greetings.greeted` identity and payload. It emits through `Runtime.Events`; publisher registration and validation remain core-owned. |
 | `backend/internal/events/inspections.go` | The independent `inspections.container-inspected` publisher contract and payload. |
 | `backend/container/cmd/hello-remote-info/main.go` | The container program. It only calls `containerinfo.Run`. |
@@ -156,7 +199,8 @@ memory, and uptime. Each has an independent **Refresh** action.
 | `ui/scripts/main.js` | The entry module: activates the showcase, card action, applications panel, and cleanup. |
 | `ui/scripts/hello/` | The greeting popup and applications panel: backend routes (`api.js`), disposal-safe mounting (`controller.js`), rendering (`view.js`) and the icon (`config.js`). |
 | `ui/scripts/container/`, `ui/scripts/container-service/` | Container and service sections: backend route, controller, view and value formatting. |
-| `ui/scripts/inspection/controller.js` | The refresh lifecycle the container and service sections share. |
+| `ui/scripts/inspection/controller.js` | The refresh lifecycle the container and service sections share, including the permission-denied state. |
+| `ui/scripts/permissions/` | The declared actions, grant and refusal helpers, and the granted/not granted list. |
 | `ui/scripts/showcase/` | Slot registration, the live explorer for the complete frontend API (`controller.js`, `api.js`, `view.js`) and its summaries. |
 | `ui/scripts/uploads/` | Upload observation and one-shot pass-through claim state, and its summary. |
 | `ui/views/panel.html`, `ui/style/hello.css` | The two conventions — views loaded by name, CSS written against the platform's theme tokens. |

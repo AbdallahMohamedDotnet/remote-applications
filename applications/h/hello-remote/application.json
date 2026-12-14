@@ -47,6 +47,26 @@
   "healthcheck": {
     "command": "/usr/local/bin/hello-remote-service health --port {{internalPort}}"
   },
+  "permissions": [
+    {
+      "action": "use",
+      "description": "Open Hello Remote in a project",
+      "scope": "project",
+      "baseline": "project-member"
+    },
+    {
+      "action": "count-visits",
+      "description": "Count a greeting visit",
+      "scope": "project",
+      "baseline": "project-member"
+    },
+    {
+      "action": "inspect",
+      "description": "Inspect the project container and the Hello Remote service",
+      "scope": "project",
+      "baseline": "project-member"
+    }
+  ],
   "hostTools": [
     {
       "name": "restic",

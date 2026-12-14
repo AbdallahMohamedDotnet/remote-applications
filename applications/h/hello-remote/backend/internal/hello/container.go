@@ -60,7 +60,10 @@ func readContainerFacts(name string) (containerFacts, error) {
 	return facts, nil
 }
 
-func (b *api) container(applications.Request) applications.Response {
+func (b *api) container(request applications.Request) applications.Response {
+	if !request.Caller.Can(actionInspect) {
+		return forbidden(actionInspect)
+	}
 	b.mu.Lock()
 	name := b.instance.ContainerName
 	inspect := b.inspectContainer

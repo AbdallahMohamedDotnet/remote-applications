@@ -76,9 +76,10 @@ func handler(
 
 	h.router.GET("hello", "Greet the calling user", h.hello)
 	h.router.POST("echo", "Echo JSON, query, and headers from the frontend API explorer", h.echo)
-	h.router.GET("container", "Report safe facts about this install's LXD container", h.container)
-	h.router.GET("service", "Report the supervised container service and its safe configuration", h.service)
+	h.router.GET("permissions", "List the actions the caller holds on this install", h.permissions)
+	h.router.GET("container", "Report safe facts about this install's LXD container (requires inspect)", h.container)
+	h.router.GET("service", "Report the supervised container service and its safe configuration (requires inspect)", h.service)
 	h.router.GET("visits", "Report how many greetings this install has served", h.readVisits)
-	h.router.POST("visits", "Count one greeting", h.countVisit)
+	h.router.POST("visits", "Count one greeting (requires count-visits)", h.countVisit)
 	return h
 }
