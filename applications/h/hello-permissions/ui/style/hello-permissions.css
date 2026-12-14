@@ -49,7 +49,8 @@
   color: rgb(var(--accent-green));
 }
 
-.hello-permissions__action--denied strong {
+.hello-permissions__action--denied strong,
+.hello-permissions__action--na strong {
   color: rgb(var(--fg-muted));
 }
 

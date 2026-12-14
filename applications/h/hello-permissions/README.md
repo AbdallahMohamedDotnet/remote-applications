@@ -71,8 +71,11 @@ word the `hello` route uses.
 
 ## Verifying it
 
-1. As an administrator open the applications panel. All four actions show as
-   granted, and both buttons work.
+1. As an administrator open the applications panel of the server-wide
+   installation. `host-use`, `count-visits` and `reset-visits` show as granted,
+   `use` shows as not applicable here (it is a project action), and both
+   buttons work. In a project the reverse holds: `use` can be granted and the
+   platform actions are not applicable.
 2. As a member whose role has no `reset-visits`, **Reset** is disabled. A direct
    `POST visits/reset` returns 403 and the counter is unchanged.
 3. Remove `count-visits` from a member (a deny rule) and confirm **Count visit**

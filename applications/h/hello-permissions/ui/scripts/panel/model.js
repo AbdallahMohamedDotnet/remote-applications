@@ -1,9 +1,20 @@
 import { ACTIONS, COUNT_ACTION, RESET_ACTION } from "./config.js";
 
-// Pair each declared action with whether the backend reported it as granted.
-export function actionStates(granted) {
+// Remote only stamps actions whose scope matches the installation: project
+// actions on a project install, platform actions on a global one.
+export function actionScope(installScope) {
+  return installScope === "project" ? "project" : "platform";
+}
+
+// Pair each declared action with whether it applies on this installation and,
+// if so, whether the backend reported it as granted.
+export function actionStates(granted, installScope) {
   const held = new Set(Array.isArray(granted) ? granted : []);
-  return ACTIONS.map((entry) => ({ ...entry, granted: held.has(entry.action) }));
+  const here = actionScope(installScope);
+  return ACTIONS.map((entry) => {
+    const applicable = entry.scope === here;
+    return { ...entry, applicable, granted: applicable && held.has(entry.action) };
+  });
 }
 
 export function canCount(states) {
@@ -16,9 +27,13 @@ export function canReset(states) {
 
 // A 403 means the backend refused an action the buttons should already have
 // hidden, for example after an administrator revoked it mid-session.
+export function isRefusal(error) {
+  return /403|requires the|permission denied/i.test(String(error?.message ?? error ?? ""));
+}
+
 export function friendlyError(error) {
   const message = String(error?.message ?? error ?? "");
-  if (error?.status === 403 || /403|requires the/i.test(message)) {
+  if (isRefusal(error)) {
     return `Not allowed: ${message}. Ask an administrator for the permission.`;
   }
   return `The backend did not answer: ${message}`;

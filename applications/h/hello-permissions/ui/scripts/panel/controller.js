@@ -1,5 +1,5 @@
 import { createPanelApi } from "./api.js";
-import { actionStates, canCount, canReset, friendlyError, visitsLabel } from "./model.js";
+import { actionStates, canCount, canReset, friendlyError, isRefusal, visitsLabel } from "./model.js";
 import { createPanelView } from "./view.js";
 
 // Mounts synchronously and returns cleanup. Replies that arrive after cleanup
@@ -11,11 +11,12 @@ export function mountPanel(host, remote, context) {
   const api = createPanelApi(remote.backend, { projectId: context.projectId });
   let closed = false;
   let busy = false;
+  let scope = context.projectId ? "project" : "global";
   const state = {
     greeting: "Calling the backend…",
     visits: visitsLabel(undefined),
     status: "",
-    actions: actionStates([]),
+    actions: actionStates([], scope),
     ready: false,
     canCount: false,
     canReset: false,
@@ -45,10 +46,23 @@ export function mountPanel(host, remote, context) {
     try {
       applyCounter(await operation());
     } catch (error) {
-      if (!closed) state.status = friendlyError(error);
+      if (!closed) {
+        state.status = friendlyError(error);
+        // A refusal means the grants changed since the panel loaded.
+        if (isRefusal(error)) await refreshPermissions();
+      }
     } finally {
       busy = false;
       show();
+    }
+  }
+
+  async function refreshPermissions() {
+    try {
+      const reply = await api.permissions();
+      if (!closed) state.actions = actionStates(reply.permissions, scope);
+    } catch {
+      // Keep the current list; the refusal message is already shown.
     }
   }
 
@@ -58,7 +72,8 @@ export function mountPanel(host, remote, context) {
       if (closed) return;
       state.greeting = hello.message;
       state.visits = visitsLabel(hello.visits);
-      state.actions = actionStates(permissions.permissions);
+      scope = hello.scope ?? scope;
+      state.actions = actionStates(permissions.permissions, scope);
       state.ready = true;
     } catch (error) {
       if (closed) return;

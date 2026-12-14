@@ -40,13 +40,12 @@ export function createPanelView(host, { onCount, onReset }) {
       list.replaceChildren(
         ...state.actions.map((entry) => {
           const item = element("li", "hello-permissions__action");
-          item.classList.add(
-            entry.granted ? "hello-permissions__action--granted" : "hello-permissions__action--denied",
-          );
+          const stateClass = !entry.applicable ? "na" : entry.granted ? "granted" : "denied";
+          item.classList.add(`hello-permissions__action--${stateClass}`);
           item.append(
             element("code", null, entry.label),
             element("span", null, ` ${entry.summary}: `),
-            element("strong", null, entry.granted ? "granted" : "not granted"),
+            element("strong", null, !entry.applicable ? "not applicable here" : entry.granted ? "granted" : "not granted"),
           );
           return item;
         }),

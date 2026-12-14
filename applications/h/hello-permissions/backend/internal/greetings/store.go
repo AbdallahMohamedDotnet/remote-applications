@@ -39,5 +39,23 @@ func writeVisits(dataDir string, visits int) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dataDir, visitsFile), raw, 0o600)
+	// Write beside the target and rename, so a crash cannot truncate the counter.
+	temp, err := os.CreateTemp(dataDir, visitsFile+".*")
+	if err != nil {
+		return err
+	}
+	_, err = temp.Write(raw)
+	if closeErr := temp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Chmod(temp.Name(), 0o600)
+	}
+	if err == nil {
+		err = os.Rename(temp.Name(), filepath.Join(dataDir, visitsFile))
+	}
+	if err != nil {
+		_ = os.Remove(temp.Name())
+	}
+	return err
 }

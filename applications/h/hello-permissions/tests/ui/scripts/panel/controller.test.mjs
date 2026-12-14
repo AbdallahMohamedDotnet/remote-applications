@@ -35,7 +35,7 @@ test("panel stays quiet when no installation is running", (t) => {
 
 test("buttons follow the granted actions and the counter works", async (t) => {
   const { host } = mountDOM(t);
-  const remote = { backend: backend(["use", "count-visits"]) };
+  const remote = { backend: backend(["host-use", "count-visits"]) };
   const cleanup = mountPanel(host, remote, { projectId: "" });
   assert.deepEqual(buttons(host).map((b) => b.disabled), [true, true]);
   await tick();
@@ -45,6 +45,7 @@ test("buttons follow the granted actions and the counter works", async (t) => {
   assert.match(host.textContent, /Hello, a@b.c\./);
   assert.equal(host.querySelectorAll("li").length, 4);
   assert.match(host.querySelector(".hello-permissions__action--granted").textContent, /granted/);
+  assert.match(host.querySelector(".hello-permissions__action--na").textContent, /^use.*not applicable here/);
 
   count.click();
   assert.equal(buttons(host)[0].disabled, true);
@@ -67,13 +68,45 @@ test("an administrator can reset and a warning is shown", async (t) => {
 
 test("a 403 from the backend is explained and buttons recover", async (t) => {
   const { host } = mountDOM(t);
-  const denied = () => { throw Object.assign(new Error('requires the "count-visits" permission'), { status: 403 }); };
-  mountPanel(host, { backend: backend(["count-visits"], { visits: denied }) }, {});
+  for (const text of ['requires the "count-visits" permission', "application permission denied"]) {
+    const denied = () => { throw new Error(text); };
+    const remote = { backend: backend(["count-visits"], { visits: denied }) };
+    const cleanup = mountPanel(host, remote, {});
+    await tick();
+    buttons(host)[0].click();
+    await tick();
+    assert.match(host.querySelector("[role=status]").textContent, /Not allowed/);
+    assert.equal(buttons(host)[0].disabled, false);
+    cleanup();
+  }
+});
+
+test("a refusal re-reads the grants so the buttons follow them", async (t) => {
+  const { host } = mountDOM(t);
+  let granted = ["count-visits"];
+  const remote = {
+    backend: backend([], {
+      permissions: () => ({ permissions: granted }),
+      visits: () => { granted = []; throw new Error("application permission denied"); },
+    }),
+  };
+  mountPanel(host, remote, {});
   await tick();
+  assert.equal(buttons(host)[0].disabled, false);
   buttons(host)[0].click();
   await tick();
-  assert.match(host.querySelector("[role=status]").textContent, /Not allowed/);
-  assert.equal(buttons(host)[0].disabled, false);
+  assert.equal(buttons(host)[0].disabled, true);
+  assert.equal(remote.backend.calls.filter((c) => c === "GET permissions").length, 2);
+});
+
+test("a project installation marks platform actions not applicable", async (t) => {
+  const { host } = mountDOM(t);
+  const remote = { backend: backend(["use"], { hello: () => ({ message: "Hi", visits: 0, scope: "project" }) }) };
+  mountPanel(host, remote, { projectId: "p1" });
+  await tick();
+  assert.equal(host.querySelectorAll(".hello-permissions__action--na").length, 3);
+  assert.equal(host.querySelectorAll(".hello-permissions__action--granted").length, 1);
+  assert.deepEqual(buttons(host).map((b) => b.disabled), [true, true]);
 });
 
 test("a failed load shows the error and keeps actions disabled", async (t) => {
