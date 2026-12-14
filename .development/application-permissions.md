@@ -23,6 +23,8 @@ workflow are in
 
 ## Declare permissions
 
+Worked example: [applications/h/hello-permissions](../applications/h/hello-permissions/).
+
 Example for Terminal. This is illustrative only: Terminal keeps its
 `workspace.terminal.use` gate until Remote decides on a policy migration.
 
