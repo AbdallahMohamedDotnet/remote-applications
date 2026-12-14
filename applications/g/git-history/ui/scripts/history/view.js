@@ -3,14 +3,14 @@ import {
   CHECKPOINT_FILE_PREVIEW,
   CHECKPOINT_MESSAGE_MAX,
   CHEVRON_ICON,
-} from "../config/drawer.js";
+} from "./config.js";
 import {
   displayPath,
   isDeletedFile,
   isNewFile,
   parseUnifiedDiff,
-} from "../services/diffModel.js";
-import { formatDate, repoLabel } from "../services/format.js";
+} from "../diff/model.js";
+import { formatDate, repoLabel } from "./format.js";
 
 // Draws one session into the drawer body. Text from the repository (paths,
 // subjects, author names, patches) is only ever set as textContent; markup

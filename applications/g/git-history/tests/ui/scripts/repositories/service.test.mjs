@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createRepositoryAvailability } from "../scripts/services/repositoryAvailability.js";
+import { createRepositoryAvailability } from "../../../../ui/scripts/repositories/service.js";
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 

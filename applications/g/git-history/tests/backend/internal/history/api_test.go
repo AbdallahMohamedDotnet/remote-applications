@@ -1,4 +1,4 @@
-package api
+package history
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"futrx.local/catalog/applications/git-history/backend/config"
-	"futrx.local/catalog/applications/git-history/backend/containerio"
+	"futrx.local/catalog/applications/git-history/backend/internal/config"
+	"futrx.local/catalog/applications/git-history/backend/internal/containerio"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )

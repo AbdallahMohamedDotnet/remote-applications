@@ -1,5 +1,5 @@
-import { REFRESH_ICON } from "../config/drawer.js";
-import { headerStatus } from "../services/format.js";
+import { REFRESH_ICON } from "./config.js";
+import { headerStatus } from "./format.js";
 
 // Fills one chat's History drawer. Repositories are reloaded every time the
 // drawer opens, as core's drawer did, since an agent or terminal may have
