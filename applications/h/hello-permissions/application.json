@@ -1,0 +1,67 @@
+{
+  "id": "hello-permissions",
+  "name": "Hello Permissions",
+  "description": "Reference example for declared RBAC permissions: reserved use and host-use gates enforced by Remote, and finer actions the Go backend checks with Caller.Can.",
+  "category": "development",
+  "version": "1",
+  "icon": "ui/assets/logo.svg",
+  "scopes": [
+    "global",
+    "project"
+  ],
+  "env": [
+    {
+      "key": "HELLO_GREETING",
+      "label": "Greeting",
+      "default": "Hello"
+    }
+  ],
+  "permissions": [
+    {
+      "action": "use",
+      "description": "Open Hello Permissions in a project",
+      "scope": "project",
+      "baseline": "project-member"
+    },
+    {
+      "action": "host-use",
+      "description": "Open the server-wide Hello Permissions installation",
+      "scope": "platform",
+      "baseline": "authenticated"
+    },
+    {
+      "action": "count-visits",
+      "description": "Count a greeting visit on the server-wide installation",
+      "scope": "platform",
+      "baseline": "authenticated"
+    },
+    {
+      "action": "reset-visits",
+      "description": "Reset the server-wide greeting visit counter",
+      "scope": "platform",
+      "baseline": "admin"
+    }
+  ],
+  "publishers": [
+    {
+      "name": "greetings",
+      "events": [
+        {
+          "name": "greeted",
+          "version": 1,
+          "description": "A greeting visit was counted."
+        }
+      ]
+    }
+  ],
+  "backend": {
+    "access": "registered",
+    "timeoutMs": 10000
+  },
+  "ui": {
+    "entry": "scripts/main.js",
+    "styles": [
+      "style/hello-permissions.css"
+    ]
+  }
+}

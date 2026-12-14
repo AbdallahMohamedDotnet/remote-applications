@@ -1,0 +1,86 @@
+/*
+ * Styles for the Hello Permissions panel. Extension CSS is served from the
+ * catalog, so it uses the platform's theme tokens, which flip with light/dark.
+ */
+
+.hello-permissions {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(var(--bg-surface-rgb));
+  padding: 12px 14px;
+}
+
+.hello-permissions__title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(var(--fg-bright));
+}
+
+.hello-permissions__message {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: rgb(var(--fg));
+}
+
+.hello-permissions__note {
+  margin: 8px 0 0;
+  min-height: 1em;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  color: rgb(var(--fg-muted));
+}
+
+.hello-permissions__actions {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: rgb(var(--fg));
+}
+
+.hello-permissions__action {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.hello-permissions__action--granted strong {
+  color: rgb(var(--accent-green));
+}
+
+.hello-permissions__action--denied strong {
+  color: rgb(var(--fg-muted));
+}
+
+.hello-permissions__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.hello-permissions__button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(var(--accent-blue) / 0.14);
+  color: rgb(var(--fg-bright));
+  font-size: 11.5px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.hello-permissions__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hello-permissions__button:focus-visible {
+  outline: 2px solid rgb(var(--accent-blue));
+  outline-offset: 2px;
+}
+
+.hello-permissions__count {
+  font-size: 11.5px;
+  color: rgb(var(--fg-muted));
+}
