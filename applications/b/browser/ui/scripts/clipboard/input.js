@@ -76,7 +76,7 @@ export class ClipboardInput {
     const catcher = document.createElement("textarea");
     catcher.tabIndex = -1;
     catcher.setAttribute("aria-hidden", "true");
-    catcher.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;font-size:16px;pointer-events:none;";
+    catcher.className = "remote-browser-input";
     catcher.addEventListener("paste", (event) => {
       event.preventDefault();
       clearTimeout(this.#refocusTimer);
