@@ -8,13 +8,14 @@ The catalog's reference example. It combines broad application capabilities:
 - **`infra/install.sh`** — idempotent custom provisioning that creates a
   dedicated service account and persistent application state directory.
 - **`backend/container/`** — Go source Remote copies into and builds inside LXD;
-  one command inspects the container and another serves HTTP.
+  one command inspects the container and another serves HTTP. Each
+  `cmd/<name>/main.go` only calls into `backend/container/internal/`.
 - **`backend/main.go`** — the required Go executable and composition root the
   server compiles and runs as a child process, reachable at
   `/api/applications/<instance>/backend/<path>`.
-- **`backend/api/`** — the importable request-handling package composed by the
-  root executable.
-- **`backend/lifecycle/`** — the importable child package that owns event
+- **`backend/internal/hello/`** — the private request-handling package composed
+  by the root executable.
+- **`backend/internal/events/`** — the private package that owns event
   publication inside that same process.
 - **Application events** — separate `greetings.greeted` and
   `inspections.container-inspected` publishers. Hello Remote does not
@@ -25,10 +26,9 @@ The catalog's reference example. It combines broad application capabilities:
 
 Its container source builds `hello-remote-info` and `hello-remote-service`. The
 manifest supervises the latter as `hello-remote.service` and exposes its
-internal port through a loopback-only host proxy. A project
-installation uses the project's existing LXD container. A global installation
-uses a dedicated application container. Both are ordinary sibling containers on
-the host—there is no LXD inside LXD. The host backend invokes the inspection
+internal port through a loopback-only host proxy. Every installation runs in a
+project's existing LXD container, which is an ordinary sibling container on the
+host—there is no LXD inside LXD. The host backend invokes the inspection
 command with `lxc exec` and reaches the service through the allocated proxy.
 Raw LXD configuration and environment variables are deliberately not returned.
 
@@ -68,9 +68,13 @@ chooses another host port if it is occupied. The internal service remains on
 architecture, verifies its SHA-256 digest before decompression, runs `restic version`, and publishes it
 under Remote's own data directory.
 
-Install it at both scopes to compare a dedicated global application container
-with an existing project container. Each installation has a separate backend
-process, `DataDir`, and counter.
+Hello Remote omits `globallyInstalledInsideContainers`, which defaults to
+`true`. A global install is therefore a bulk action: Remote installs one
+ordinary project instance in every project that exists at that moment, each
+with its own host port, and creates no global instance and no dedicated
+application container. See
+[08 — Scoping and visibility](../../docs/dev/installable-applications/08-scoping-and-visibility.md#where-a-global-install-lands).
+Each installation has a separate backend process, `DataDir`, and counter.
 
 **A server that runs an application backend needs a Go toolchain**, because backend
 source is compiled on the host. Without one, the install reports that on the
@@ -114,7 +118,7 @@ server, open the panel, and the number is still there.
 Each successful counter increment publishes the manifest-declared
 `greetings.greeted` event, and each successful container inspection publishes
 `inspections.container-inspected`. Both carry versioned JSON payloads.
-`backend/lifecycle/` owns the two typed publisher interfaces and their concrete
+`backend/internal/events/` owns the two typed publisher interfaces and their concrete
 emitters while Remote constructs and binds the event runtime from the manifest.
 The API depends on those interfaces; it does not implement or initialize a
 publisher. The manifest deliberately
@@ -135,27 +139,44 @@ memory, and uptime. Each has an independent **Refresh** action.
 | File | Shows |
 |---|---|
 | `application.json` | The application identity, both scopes, base image, real greeting input, port, service, install path, health check, host tool, two publishers, explicit UI mapping, and backend policy. |
-| `backend/main.go` | The required executable and composition root. It receives core-owned runtime capabilities and wires the API to the lifecycle publishers. |
-| `backend/api/api.go` | The host backend contract (`Describe`, `Init`, `Handle`) and request router. |
-| `backend/api/greeting.go`, `backend/api/visits.go` | Greeting and echo routes, the per-instance persistent counter, and the request-side business trigger for the greeting event. |
-| `backend/api/container.go`, `backend/api/service.go` | Bounded host calls into the installed inspection command and the proxied HTTP service. |
-| `backend/lifecycle/greetings.go` | The typed `greetings.greeted` identity and payload. It emits through `Runtime.Events`; publisher registration and validation remain core-owned. |
-| `backend/lifecycle/inspections.go` | The independent `inspections.container-inspected` publisher contract and payload. |
-| `backend/container/cmd/hello-remote-info/main.go` | The container program. Only `package main` and `func main()` are required. |
-| `backend/container/cmd/hello-remote-service/` | A supervised HTTP service with separate command dispatch, configuration decoding, serving, and health-probe owners. |
-| `backend/container/internal/containerinfo/` | Container-only inspection code and tests. Remote packages and builds it without backend-owned shell. |
+| `backend/main.go` | The required executable and composition root. It receives core-owned runtime capabilities and wires the API to the event publishers. |
+| `backend/internal/hello/api.go` | The host backend contract (`Describe`, `Init`, `Handle`) and request router. |
+| `backend/internal/hello/greeting.go`, `backend/internal/hello/visits.go` | Greeting and echo routes, the per-instance persistent counter, and the request-side business trigger for the greeting event. |
+| `backend/internal/hello/container.go`, `backend/internal/hello/service.go` | Bounded host calls into the installed inspection command and the proxied HTTP service. |
+| `backend/internal/events/greetings.go` | The typed `greetings.greeted` identity and payload. It emits through `Runtime.Events`; publisher registration and validation remain core-owned. |
+| `backend/internal/events/inspections.go` | The independent `inspections.container-inspected` publisher contract and payload. |
+| `backend/container/cmd/hello-remote-info/main.go` | The container program. It only calls `containerinfo.Run`. |
+| `backend/container/cmd/hello-remote-service/main.go` | The supervised HTTP service's executable. It only calls `cli.Run` with Remote's build stamp. |
+| `backend/container/internal/cli/` | Command dispatch and port parsing for `serve` and `health`. |
+| `backend/container/internal/service/` | Configuration decoding, the HTTP handler and server, and the health probe. |
+| `backend/container/internal/containerinfo/` | Container-only inspection code and the `hello-remote-info` command. Remote packages and builds it without backend-owned shell. |
 | `application.json.service` | Command, environment mappings, process identity, restart policy, and systemd hardening. |
 | `infra/install.sh` | Idempotent service-account and persistent-state provisioning using platform-supplied install metadata. |
 | `skills/hello-remote-inspector/SKILL.md` | A project-scoped agent workflow that verifies the service and its runtime metadata. |
 | `ui/scripts/main.js` | The entry module: activates the showcase, card action, applications panel, and cleanup. |
-| `ui/scripts/containerPanel.js`, `ui/scripts/servicePanel.js`, `ui/scripts/inspectionRefresh.js` | Container and service presentation with one disposal-safe refresh lifecycle. |
-| `ui/scripts/showcase.js`, `ui/scripts/showcaseExplorer.js` | Slot registration and the live explorer for the complete frontend API. |
-| `ui/scripts/uploadTracker.js` | Cohesive upload observation and one-shot pass-through claim state. |
+| `ui/scripts/hello/` | The greeting popup and applications panel: backend routes (`api.js`), disposal-safe mounting (`controller.js`), rendering (`view.js`) and the icon (`config.js`). |
+| `ui/scripts/container/`, `ui/scripts/container-service/` | Container and service sections: backend route, controller, view and value formatting. |
+| `ui/scripts/inspection/controller.js` | The refresh lifecycle the container and service sections share. |
+| `ui/scripts/showcase/` | Slot registration, the live explorer for the complete frontend API (`controller.js`, `api.js`, `view.js`) and its summaries. |
+| `ui/scripts/uploads/` | Upload observation and one-shot pass-through claim state, and its summary. |
 | `ui/views/panel.html`, `ui/style/hello.css` | The two conventions — views loaded by name, CSS written against the platform's theme tokens. |
+| `tests/` | Go and Node tests that mirror the packages and modules they cover. |
 
 Full documentation is in [`docs/dev/installable-applications/`](../../docs/dev/installable-applications/); the tutorial that builds an
 application from nothing is
 [07 — Tutorial](../../docs/dev/installable-applications/07-tutorial-build-an-application.md).
+
+## Develop
+
+Run from the marketplace root after [local setup](../../../.development/setup/README.md).
+
+```bash
+tools/marketplace check hello-remote
+```
+
+It runs the architecture checks, the host and container Go tests, and the UI
+tests with coverage. Tests live under `tests/`, mirroring `backend/` and
+`ui/scripts/`.
 
 ## Editing it
 
