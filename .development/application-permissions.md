@@ -1,9 +1,9 @@
-# Application permissions (proposed)
+# Application permissions
 
-> **Status: proposed. Do not use the field yet.** Remote's loader owns the
-> manifest schema and rejects unknown fields. A package that declares
-> `permissions` fails `tools/marketplace check` and fails to install until a
-> Remote release supports it. Platform contract:
+> **Status: implemented in Remote.** It is usable once the Remote release that
+> includes it is published. Until then a package that declares `permissions`
+> fails `tools/marketplace check` and fails to install, because older Remote
+> loaders reject unknown manifest fields. Platform contract:
 > [26 — Application permissions](https://github.com/futrx-com/remote.futrx/blob/qa/docs/dev/installable-applications/26-application-permissions.md).
 > Implementation plan:
 > [docs/plans/2026-12-14-application-permissions.md](https://github.com/futrx-com/remote.futrx/blob/qa/docs/plans/2026-12-14-application-permissions.md).
@@ -22,12 +22,15 @@ This guide is the marketplace side of that contract. It covers:
 3. **Administer.** Administrators allow or deny those keys in Settings →
    Permissions, like Remote's own keys.
 4. **Enforce.** Remote checks the reserved actions `use` and `host-use`
-   itself. For every other action, the backend reads the granted actions from
-   `req.Caller` and decides.
+   itself: without the grant, a web route or backend call is refused (`403`),
+   and the UI extension and agent tools are left out. For every other action,
+   the backend reads the granted actions from `req.Caller` and decides.
 
 The package never writes keys, roles or policy. Removing or renaming an action
 in an update removes its key. Rules that administrators wrote for it are kept
-but inert until the key returns.
+but inert until the key returns. Settings → Permissions shows them as
+"Application not installed" and an administrator can remove them. Only
+administrators can add or change `app.*` rules in a role.
 
 ## Declare permissions
 
@@ -65,11 +68,12 @@ Remote registers these keys:
 
 ### Field rules
 
-Remote enforces these rules. `check` fails on any violation.
+Remote enforces these rules when it loads the manifest. `check` fails on any
+violation, and the error names the field, for example `permissions[1].scope`.
 
 | Field | Rule |
 |---|---|
-| `action` | One segment matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, unique in the manifest. `use` (project) and `host-use` (platform) are reserved: Remote enforces them on the web route, UI extension, backend calls and agent tools. |
+| `action` | One segment matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, unique in the manifest. `use` (project scope only) and `host-use` (platform scope only) are reserved: Remote enforces them on the web route, UI extension, backend calls and agent tools. |
 | `description` | 1–200 characters, read by administrators. State what the holder can do. |
 | `scope` | `project` requires `"project"` in `scopes`. `platform` requires `"global"`. |
 | `baseline` | `none` (default), `admin`, `authenticated`, or `project-member` (project scope only). |
@@ -84,8 +88,13 @@ if !req.Caller.Can("share") {
 }
 ```
 
-`req.Caller.Permissions` contains only this application's granted actions,
-evaluated for the signed-in user at the installation's scope. Do not read
+`req.Caller.Permissions` (`caller.permissions` on the wire) is a list of bare
+action names such as `"share"`. It contains only this application's granted
+actions, evaluated for the signed-in user at the installation's scope: project
+actions for a project installation, platform actions for a global one.
+Administrators hold all of them. Remote sets it on every request, browser or
+agent. Members get an action through its baseline or an administrator's rule,
+because the built-in member role never contains application keys. Do not read
 roles or emails to rebuild authorization that a declared action can express.
 
 ## Review checklist
@@ -113,7 +122,8 @@ Make these as separate tooling PRs, apart from any application release:
 1. **`tools/marketplace package`:** copy `permissions` into the index entry:
    `{id, name, description, category, version, file, sha256, permissions}`.
    The signed index then carries them, so Remote can show them for consent
-   before download (Remote plan, phase 2).
+   before download. Remote does not read them from the index yet (Remote plan,
+   phase 2). Today administrators see the list after the package is fetched.
 2. **CI policy:** `check-pr` labels any PR whose `permissions` differ from the
    previous published version, so reviewers see the change.
 3. **Adoption gate:** packages may use `permissions` only once the supporting
