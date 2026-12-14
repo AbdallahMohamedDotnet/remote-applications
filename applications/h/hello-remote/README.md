@@ -165,12 +165,12 @@ An administrator can deny an action per role or user in Remote's permissions
 screen.
 
 > **Adoption gate.** `permissions` needs the Remote release that includes
-> [futrx-com/remote.futrx#530](https://github.com/futrx-com/remote.futrx/pull/530).
+> [futrx-com/remote.futrx#531](https://github.com/futrx-com/remote.futrx/issues/531).
 > Until it is published, `tools/marketplace check` against core `main` rejects
 > this package and Remote refuses to install it. Do not publish it before then.
 
 Upgrade notes: this version adds the three actions. They default to project
-members, so no one who could use Hello Remote loses access, and nothing
+members, so no one who could use Hello Remote loses access (Remote already requires project membership for a project install's backend routes, so the baseline matches today's access exactly), and nothing
 narrows until an administrator adds a rule. Removing or renaming an action in
 a later version leaves rules for the old key inert. Hello Permissions
 (`applications/h/hello-permissions`) remains the worked example that also

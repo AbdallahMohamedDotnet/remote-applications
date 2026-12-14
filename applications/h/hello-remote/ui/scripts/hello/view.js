@@ -1,4 +1,5 @@
-import { refusalMessage } from "../permissions/model.js";
+import { USE_ACTION } from "../permissions/config.js";
+import { isRefusal, refusalMessage } from "../permissions/model.js";
 import { renderPermissionList } from "../permissions/view.js";
 
 export function showPopupPending(body) {
@@ -18,7 +19,9 @@ export function showPopupReply(body, reply) {
 }
 
 export function showPopupFailure(body, error) {
-  body.textContent = `The backend did not answer: ${error.message}`;
+  body.textContent = isRefusal(error)
+    ? refusalMessage(error, USE_ACTION)
+    : `The backend did not answer: ${error.message}`;
 }
 
 // Renders the loaded panel template into host and reports a click on "Greet

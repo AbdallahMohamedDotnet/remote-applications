@@ -257,3 +257,59 @@ test("the greeting popup does not count a visit", async (t) => {
   await settle();
   assert.deepEqual(paths(remote), ["GET hello"]);
 });
+
+const DENIED = () => Promise.reject(new Error("application permission denied"));
+
+test("Remote's gate refusal on hello shows Not allowed in the panel and the popup", async (t) => {
+  const { host } = mountDOM(t);
+  mountHelloPanel(host, remoteWith(["use"], { hello: DENIED }), { projectId: "p1" });
+  await settle();
+  assert.match(host.querySelector("[data-hello-message]").textContent, /^Not allowed: application permission denied/);
+
+  const remote = fakeRemote({ hello: DENIED });
+  let body;
+  remote.ui.openPopup = (popup) => {
+    body = document.createElement("div");
+    popup.mount(body);
+  };
+  openHelloPopup(remote, {});
+  await settle();
+  assert.match(body.textContent, /^Not allowed: application permission denied/);
+});
+
+test("a refused permission read shows Not allowed and mounts denied sections", async (t) => {
+  const { host } = mountDOM(t);
+  const remote = remoteWith([], { permissions: DENIED });
+  mountHelloPanel(host, remote, {});
+  await settle();
+  assert.match(host.querySelector("[data-hello-message]").textContent, /^Not allowed/);
+  assert.equal(host.querySelector("[data-container-refresh]").disabled, true);
+  assert.equal(paths(remote).some((call) => call.endsWith("container")), false);
+});
+
+test("a re-read after a refused count keeps the Not allowed message", async (t) => {
+  const { host } = mountDOM(t);
+  let reads = 0;
+  const remote = remoteWith([], {
+    permissions: () => (reads++ === 0
+      ? Promise.resolve({ permissions: ["count-visits"] })
+      : Promise.reject(new Error("application permission denied"))),
+    visits: () => Promise.reject(new Error('requires the "count-visits" permission')),
+  });
+  mountHelloPanel(host, remote, {});
+  await settle();
+  host.querySelector("[data-hello-greet]").click();
+  await settle();
+  assert.match(host.querySelector("[data-hello-message]").textContent, /^Not allowed: requires the "count-visits"/);
+});
+
+test("a non-refusal permission failure is reported and does not read as a denial", async (t) => {
+  const { host } = mountDOM(t);
+  const remote = remoteWith([], { permissions: () => Promise.reject(new Error("502 bad gateway")) });
+  mountHelloPanel(host, remote, {});
+  await settle();
+  assert.equal(host.querySelector("[data-hello-message]").textContent, "The backend did not answer: 502 bad gateway");
+  assert.equal(host.querySelector("[data-hello-permissions]").children.length, 0);
+  assert.equal(host.querySelector("[data-container-status]").textContent, "Inspecting the container…");
+  assert.equal(paths(remote).some((call) => call.endsWith("container") || call.endsWith("service")), false);
+});

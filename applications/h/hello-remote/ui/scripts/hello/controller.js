@@ -2,7 +2,7 @@ import { createContainerApi } from "../container/api.js";
 import { mountContainerPanel } from "../container/controller.js";
 import { createServiceApi } from "../container-service/api.js";
 import { mountServicePanel } from "../container-service/controller.js";
-import { COUNT_ACTION, INSPECT_ACTION } from "../permissions/config.js";
+import { COUNT_ACTION, INSPECT_ACTION, USE_ACTION } from "../permissions/config.js";
 import { actionStates, holds, isRefusal } from "../permissions/model.js";
 import { createHelloApi } from "./api.js";
 import {
@@ -54,21 +54,31 @@ export function mountHelloPanel(host, remote, context) {
     const show = (reply) => {
       if (!disposed) view.showReply(reply);
     };
+    // A refusal (for example Remote's own gate on `use`) is "Not allowed", not
+    // a backend that failed to answer.
     const fail = (error) => {
-      if (!disposed) view.showFailure(error);
+      if (disposed) return;
+      if (isRefusal(error)) view.showDenied(error, USE_ACTION);
+      else view.showFailure(error);
     };
     // The grants are read from the backend because UI extensions are not given
-    // them. A failed read leaves every gated control off rather than guessing.
-    const readGrants = () =>
+    // them. A refused read means nothing is granted. Any other failure leaves
+    // the grants unknown (null) and is reported only when `report` is set, so a
+    // failed re-read never replaces a refusal message already on screen.
+    const readGrants = (report) =>
       hello
         .permissions()
         .then((reply) => actionStates(reply.permissions))
         .catch((error) => {
-          fail(error);
-          return actionStates([]);
+          if (isRefusal(error)) {
+            if (report) fail(error);
+            return actionStates([]);
+          }
+          if (report) fail(error);
+          return null;
         });
     const applyGrants = (states) => {
-      if (disposed) return;
+      if (disposed || !states) return;
       view.showPermissions(states);
       view.setCanCount(holds(states, COUNT_ACTION));
     };
@@ -83,7 +93,7 @@ export function mountHelloPanel(host, remote, context) {
           // A refusal means the grants changed since the panel loaded.
           view.showDenied(error, COUNT_ACTION);
           view.setCanCount(false);
-          return readGrants().then(applyGrants);
+          return readGrants(false).then(applyGrants);
         })
         .finally(() => {
           if (!disposed) view.setBusy(false);
@@ -100,8 +110,10 @@ export function mountHelloPanel(host, remote, context) {
     hello.hello().then(show).catch(fail);
     // Inspection starts only once the grants are known, and only when held, so
     // a caller without `inspect` never triggers a refused call.
-    void readGrants().then((states) => {
-      if (disposed) return;
+    void readGrants(true).then((states) => {
+      // Unknown grants (not a refusal): the failure is shown and the
+      // inspection sections stay unmounted rather than reading as denied.
+      if (disposed || !states) return;
       applyGrants(states);
       const allowed = holds(states, INSPECT_ACTION);
       const unmountContainerPanel = mountContainerPanel(
