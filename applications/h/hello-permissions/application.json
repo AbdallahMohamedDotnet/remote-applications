@@ -9,6 +9,7 @@
     "global",
     "project"
   ],
+  "globallyInstalledInsideContainers": false,
   "env": [
     {
       "key": "HELLO_GREETING",

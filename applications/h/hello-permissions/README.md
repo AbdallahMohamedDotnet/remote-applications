@@ -16,6 +16,11 @@ The application has no infrastructure: no base image, install script, service,
 port or container code. It installs on a host without LXD (a server-wide
 installation) and in projects where LXD is available.
 
+`globallyInstalledInsideContainers` is `false`, so a server-wide install is
+one global instance, not a copy in every project. Without infrastructure that
+instance needs no container. That is the installation the platform-scoped
+actions below apply to.
+
 ## What it does
 
 - `backend/` — a host Go backend (`backend/main.go` composes
