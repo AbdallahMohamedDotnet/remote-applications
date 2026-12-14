@@ -11,6 +11,7 @@ defines the platform contract. These guides define conventions for this marketpl
 | [Backend](guardrails/backend/README.md) | Host and container builds, private Go packages and imports |
 | [Frontend](guardrails/frontend/README.md) | Extension modules, activation, disposal and styling |
 | [Infrastructure](guardrails/infrastructure/README.md) | Install, upgrade and removal scripts |
+| [Permissions (proposed)](application-permissions.md) | Declaring `permissions` in application.json and reviewing them |
 
 ## Work on one application
 
