@@ -1,12 +1,11 @@
 # Application permissions
 
-> **Status: implemented in Remote.** It is usable once the Remote release that
-> includes it is published. Until then a package that declares `permissions`
-> fails `tools/marketplace check` and fails to install, because older Remote
-> loaders reject unknown manifest fields. Platform contract:
+> **Status:** Supported by Remote from the release that includes
+> [futrx-com/remote.futrx#531](https://github.com/futrx-com/remote.futrx/issues/531);
+> do not publish packages that use it before that release. Until then a package
+> that declares `permissions` fails `tools/marketplace check` and fails to
+> install. Platform contract:
 > [26 — Application permissions](https://github.com/futrx-com/remote.futrx/blob/qa/docs/dev/installable-applications/26-application-permissions.md).
-> Design, decisions and follow-ups:
-> [futrx-com/remote.futrx#531](https://github.com/futrx-com/remote.futrx/issues/531).
 
 This guide is the marketplace side of that contract. It covers:
 - what an author declares;
@@ -15,22 +14,12 @@ This guide is the marketplace side of that contract. It covers:
 
 ## How it works
 
-1. **Declare.** The author lists permissions in `application.json`.
-2. **Register.** Remote reads them when the package enters its catalog, at
-   boot and on every marketplace add, update or removal. It registers each
-   one in its RBAC registry as `app.<id>.<action>`.
-3. **Administer.** Administrators allow or deny those keys in Settings →
-   Permissions, like Remote's own keys.
-4. **Enforce.** Remote checks the reserved actions `use` and `host-use`
-   itself: without the grant, a web route or backend call is refused (`403`),
-   and the UI extension and agent tools are left out. For every other action,
-   the backend reads the granted actions from `req.Caller` and decides.
-
-The package never writes keys, roles or policy. Removing or renaming an action
-in an update removes its key. Rules that administrators wrote for it are kept
-but inert until the key returns. Settings → Permissions shows them as
-"Application not installed" and an administrator can remove them. Only
-administrators can add or change `app.*` rules in a role.
+The author declares permissions in `application.json`. Remote registers them
+as `app.<id>.<action>`, administrators grant them, and Remote or the backend
+enforces them. The package never writes keys, roles or policy. Registration,
+enforcement, inert rules after a removal or rename, and the administrator
+workflow are in
+[26 — Application permissions](https://github.com/futrx-com/remote.futrx/blob/qa/docs/dev/installable-applications/26-application-permissions.md).
 
 ## Declare permissions
 
@@ -88,14 +77,9 @@ if !req.Caller.Can("share") {
 }
 ```
 
-`req.Caller.Permissions` (`caller.permissions` on the wire) is a list of bare
-action names such as `"share"`. It contains only this application's granted
-actions, evaluated for the signed-in user at the installation's scope: project
-actions for a project installation, platform actions for a global one.
-Administrators hold all of them. Remote sets it on every request, browser or
-agent. Members get an action through its baseline or an administrator's rule,
-because the built-in member role never contains application keys. Do not read
-roles or emails to rebuild authorization that a declared action can express.
+Do not read roles or emails to rebuild authorization that a declared action
+can express. What `req.Caller.Permissions` contains, and its wire format, are in
+[Application backends](https://github.com/futrx-com/remote.futrx/blob/qa/docs/dev/installable-applications/15-application-backends.md#caller-permissions).
 
 ## Review checklist
 
