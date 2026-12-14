@@ -1,20 +1,20 @@
-import { workspaceLocation } from "./api/applicationUrls.js";
-import { createFilesApi, listFiles } from "./api/filesApi.js";
-import { codeServerRunning } from "./api/projectApplicationsApi.js";
-import { createRemoteFilesApi } from "./api/remoteFilesApi.js";
-import { createFileUrls } from "./api/fileUrls.js";
-import { ICON } from "./config/drawer.js";
-import { mountFilesDrawer } from "./controllers/filesDrawerController.js";
+import { workspaceLocation } from "./workspace/urls.js";
+import { createFilesApi, listFiles } from "./files/api.js";
+import { codeServerRunning } from "./applications/api.js";
+import { createRemoteFilesApi } from "./opening/api.js";
+import { createFileUrls } from "./opening/urls.js";
+import { ICON } from "./drawer/config.js";
+import { mountFilesDrawer } from "./files/controller.js";
 import {
   createFileBrowserView,
   createFilesLayout,
-} from "./presentation/fileBrowserView.js";
-import { whenPaneSettled } from "./presentation/paneSettle.js";
-import { createFileBrowser } from "./services/fileBrowserService.js";
-import { createFileOpeningService } from "./services/fileOpeningService.js";
-import { createRootPrefetch, withPrefetchedRoot } from "./services/rootPrefetchService.js";
-import { createFileBrowserState } from "./state/fileBrowserState.js";
-import { browserNavigation } from "./transport/browserNavigation.js";
+} from "./files/view.js";
+import { whenPaneSettled } from "./files/visibility.js";
+import { createFileBrowser } from "./files/service.js";
+import { createFileOpeningService } from "./opening/service.js";
+import { createRootPrefetch, withPrefetchedRoot } from "./prefetch/service.js";
+import { createFileBrowserState } from "./files/state.js";
+import { browserNavigation } from "./opening/window.js";
 
 export default function activate(remote) {
   const dependencies = {

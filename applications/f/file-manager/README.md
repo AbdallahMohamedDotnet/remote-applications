@@ -38,10 +38,11 @@ never pass through the backend or the `lxc exec` pipe.
 ```text
 backend/
   main.go           composition: the container runner into the API
-  api/              routes, input bounds, response and status mapping
-  service/archives/ archive admission and the shared waiting/build time budget
-  containerio/      the fixed `lxc exec` command, exit statuses, output limits
-  config/           timeouts and limits
+  internal/
+    files/          routes, input bounds, response and status mapping
+    archives/       archive admission and the shared waiting/build time budget
+    containerio/    the fixed `lxc exec` command, exit statuses, output limits
+    config/         timeouts and limits
 ```
 
 The API re-encodes listings through typed values rather than passing the
@@ -86,31 +87,14 @@ listings, searches and archives.
 ui/
   scripts/
     main.js                         dependency composition and registration
-    controllers/
-      filesDrawerController.js      drawer lifecycle, header, search input, opens
-    services/
-      fileBrowserService.js         tree/search requests and cancellation
-      rootPrefetchService.js        throttled, one-use workspace root prefetch
-      fileOpeningService.js         core/fallback workflow and cached availability
-      fileAction.js                 extension-based media/editor/download policy
-    api/
-      filesApi.js                   backend routes and download URLs
-      remoteFilesApi.js             optional Remote file-opening API
-      projectApplicationsApi.js     running Code Server check over HTTP
-      applicationUrls.js            project application origins
-      fileUrls.js                   editor, Scratch Tab, media and download URLs
-    transport/
-      browserNavigation.js          link dispatch, new tabs and browser downloads
-    presentation/
-      fileBrowserView.js            drawer layout and DOM rendering
-      paneSettle.js                 delay first render until opening has settled
-    state/
-      fileBrowserState.js           tree/search data, transitions and notifications
-    config/
-      drawer.js                     header icons
-      files.js                      icons, file categories, search timing
+    files/                          drawer controller, view, state, backend API and search
+    drawer/                         header icons
+    workspace/                      workspace location and application origins
+    opening/                        file actions, editor links, navigation and downloads
+    applications/                   running Code Server check
+    prefetch/                       one-use root prefetch
   style/files.css                   styles scoped to the drawer
-  tests/                            unit and browser checks
+tests/ui/                          Node and Chromium tests
 ```
 
 `main.js` constructs the concrete dependencies and supplies them to the
@@ -120,7 +104,7 @@ the backend API, which handles only requests and download URLs. The file-opening
 capabilities and the file-type policy; it uses a synchronous
 opening sequence, cached availability, and status refresh after each click.
 The drawer renders in Remote's page, so it inherits Remote's theme tokens
-directly and every style rule is scoped under `.remote-files`.
+directly and every style rule is scoped under `.remote-file-manager`.
 
 ## Use
 
@@ -176,10 +160,9 @@ Run from the repository root (the optional browser check needs Node, Playwright,
 and its Chromium installation):
 
 ```bash
-go test ./applications/file-manager/...
-go vet ./applications/file-manager/...
-node --test applications/file-manager/ui/tests/*.test.mjs
-FUTRX_BROWSER_TEST=1 node --test applications/file-manager/ui/tests/browser.test.mjs
+tools/marketplace check file-manager
+node --test applications/f/file-manager/tests/ui/scripts/*/*.test.mjs
+FUTRX_BROWSER_TEST=1 node --test applications/f/file-manager/tests/ui/browser.test.mjs
 ```
 
 After a real project installation, check the Files drawer, search, nested folder
