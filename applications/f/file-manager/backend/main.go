@@ -3,15 +3,15 @@
 package main
 
 import (
-	appAPI "futrx.local/catalog/applications/file-manager/backend/api"
-	"futrx.local/catalog/applications/file-manager/backend/config"
-	"futrx.local/catalog/applications/file-manager/backend/containerio"
-	"futrx.local/catalog/applications/file-manager/backend/service/archives"
+	"futrx.local/catalog/applications/file-manager/backend/internal/archives"
+	"futrx.local/catalog/applications/file-manager/backend/internal/config"
+	"futrx.local/catalog/applications/file-manager/backend/internal/containerio"
+	"futrx.local/catalog/applications/file-manager/backend/internal/files"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications/rpc"
 )
 
 func main() {
 	downloads := archives.NewDownloads(config.MaxConcurrentArchives, config.ArchiveTimeout)
-	rpc.Serve(appAPI.New(containerio.Run, downloads))
+	rpc.Serve(files.New(containerio.Run, downloads))
 }

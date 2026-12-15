@@ -3,7 +3,7 @@
   "name": "Hello Remote",
   "description": "Reference example: custom infrastructure, service, port, host tool, skill, container commands, Go backend, multiple application event publishers, and every frontend extension slot.",
   "category": "development",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "icon": "ui/assets/logo.svg",
   "scopes": ["global", "project"],
   "base": "ubuntu:24.04",
@@ -49,7 +49,7 @@
   },
   "permissions": [
     {
-      "action": "use",
+      "action": "project-use",
       "description": "Open Hello Remote in a project",
       "scope": "project",
       "baseline": "project-member"

@@ -1,31 +1,47 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import activate from "../../../ui/scripts/main.js";
 
-test("registers the card action, the applications panel and the showcase", () => {
-  const buttons = [];
-  const panels = [];
-  const slots = {
-    applicationCardActions: "applications.card.actions",
-    applicationsPanel: "applications.panel",
-    projectSettingsPanel: "project.settings.panel",
-  };
+test("the greeting action targets its own installation and ignores late replies", async () => {
+  const calls = [];
+  let action, panel, popup, resolve;
+  const response = new Promise((done) => { resolve = done; });
   activate({
-    slots,
     application: { id: "hello-remote" },
+    slots: { applicationsPanel: "applications" },
+    events: { on() {} },
     ui: {
-      addIconButton: () => {},
-      addButton: (slot, options) => buttons.push([slot, options]),
-      register: (slot, render, options) => panels.push([slot, render, options]),
+      addIconButton() {},
+      addButton(slot, options) {
+        if (options.label === "Say hello") action = options;
+      },
+      register(slot, render) {
+        if (slot === "applications") panel = render;
+      },
+      openPopup(options) { popup = options; },
     },
-    events: { on: () => {} },
+    backend: {
+      available: false,
+      call(...args) {
+        calls.push(args);
+        return response;
+      },
+    },
   });
 
-  const hello = buttons.find(([, options]) => options.label === "Say hello");
-  assert.equal(hello[0], slots.applicationCardActions);
-  assert.equal(hello[1].when({ instance: { applicationId: "hello-remote" } }), true);
-  assert.equal(hello[1].when({ instance: { applicationId: "other" } }), false);
-  const panel = panels.find(([slot]) => slot === slots.applicationsPanel);
-  assert.equal(panel[2].order, 10);
+  const context = { instance: { applicationId: "hello-remote" }, projectId: "p1" };
+  assert.equal(action.when(context), true);
+  assert.equal(action.when({ instance: { applicationId: "other" } }), false);
+  assert.equal(panel({}, context), undefined);
+  assert.deepEqual(calls, []);
+
+  action.onClick(context);
+  const body = {};
+  const close = popup.mount(body);
+  assert.deepEqual(calls, [["hello", { projectId: "p1" }]]);
+  close();
+  body.textContent = "another popup";
+  resolve({ message: "late reply" });
+  await new Promise(setImmediate);
+  assert.deepEqual(body, { textContent: "another popup" });
 });

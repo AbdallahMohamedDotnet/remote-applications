@@ -23,7 +23,7 @@ workflow are in
 
 ## Declare permissions
 
-Worked example: [Hello Remote](../applications/h/hello-remote/) declares `use`, `count-visits` and `inspect`. Its backend checks the last two with `Caller.Can`.
+Worked example: [Hello Remote](../applications/h/hello-remote/) declares `project-use`, `count-visits` and `inspect`. Its backend checks the last two with `Caller.Can`.
 
 Example for Terminal. This is illustrative only: Terminal keeps its
 `workspace.terminal.use` gate until Remote decides on a policy migration.
@@ -35,13 +35,13 @@ Example for Terminal. This is illustrative only: Terminal keeps its
   "scopes": ["project", "global"],
   "permissions": [
     {
-      "action": "use",
+      "action": "project-use",
       "description": "Open a terminal in the project container",
       "scope": "project",
       "baseline": "project-member"
     },
     {
-      "action": "host-use",
+      "action": "platform-use",
       "description": "Open a terminal on the host",
       "scope": "platform",
       "baseline": "admin"
@@ -54,8 +54,8 @@ Remote registers these keys:
 
 | Key | Scope | When no rule matches |
 |---|---|---|
-| `app.terminal.use` | project | project members are allowed |
-| `app.terminal.host-use` | platform | only administrators are allowed |
+| `app.terminal.project-use` | project | project members are allowed |
+| `app.terminal.platform-use` | platform | only administrators are allowed |
 
 ### Field rules
 
@@ -64,7 +64,7 @@ violation, and the error names the field, for example `permissions[1].scope`.
 
 | Field | Rule |
 |---|---|
-| `action` | One segment matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, unique in the manifest. `use` (project scope only) and `host-use` (platform scope only) are reserved: Remote enforces them on the web route, UI extension, backend calls and agent tools. |
+| `action` | One segment matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, unique in the manifest. `project-use` (project scope only) and `platform-use` (platform scope only) are reserved: Remote enforces them on the web route, UI extension, backend calls and agent tools. |
 | `description` | 1–200 characters, read by administrators. State what the holder can do. |
 | `scope` | `project` requires `"project"` in `scopes`. `platform` requires `"global"`. |
 | `baseline` | `none` (default), `admin`, `authenticated`, or `project-member` (project scope only). |

@@ -7,8 +7,9 @@ import (
 )
 
 // Permission actions declared in application.json. Remote registers them as
-// app.hello-remote.<action>. use is reserved and enforced by Remote before a
-// request reaches this backend, so only the finer actions are checked here.
+// app.hello-remote.<action>. project-use is reserved and enforced by Remote
+// before a request reaches this backend, so only the finer actions are checked
+// here.
 const (
 	actionCountVisits = "count-visits"
 	actionInspect     = "inspect"

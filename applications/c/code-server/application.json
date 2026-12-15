@@ -3,7 +3,7 @@
   "name": "Code Server",
   "description": "Optional VS Code editor for a project workspace.",
   "category": "development",
-  "version": "13",
+  "version": "1.0.0",
   "icon": "code",
   "scopes": ["project"],
   "install": "infra/install.sh",
@@ -27,7 +27,7 @@
   "service": {
     "name": "code-server",
     "description": "Code Server workspace editor",
-    "command": ["/usr/bin/code-server", "/workspace"],
+    "command": ["/usr/bin/env", "HOME=/root", "/usr/bin/code-server", "/workspace"],
     "restart": "on-failure",
     "restartSec": 2
   },
@@ -36,6 +36,7 @@
     "timeoutMs": 30000
   },
   "ui": {
-    "entry": "scripts/main.js"
+    "entry": "scripts/main.js",
+    "styles": ["style/settings.css"]
   }
 }

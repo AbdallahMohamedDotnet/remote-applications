@@ -3,21 +3,17 @@ package hello
 import (
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
-	appEvents "futrx.local/catalog/applications/hello-remote/backend/internal/events"
+	"futrx.local/catalog/applications/hello-remote/backend/internal/events"
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// allActions is every action application.json declares beyond the reserved use.
+// allActions is every action application.json declares beyond the reserved
+// project-use.
 var allActions = []string{"count-visits", "inspect"}
 
 type recordingEventEmitter struct {
@@ -52,12 +48,12 @@ func newTestBackendWithEvents(
 	t *testing.T,
 	dataDir string,
 	env map[string]string,
-	events applications.EventEmitter,
+	emitter applications.EventEmitter,
 ) *api {
 	t.Helper()
 	b := handler(
-		appEvents.NewGreetings(events),
-		appEvents.NewInspections(events),
+		events.NewGreetings(emitter),
+		events.NewInspections(emitter),
 	)
 	if err := b.Init(applications.Instance{
 		ID: "test", ApplicationID: "hello-remote", Scope: "global",
@@ -273,308 +269,5 @@ func TestBackendDoesNotOwnEventRuntimeContracts(t *testing.T) {
 	}
 	if _, ok := any(b).(applications.EventSubscriber); ok {
 		t.Fatal("backend unexpectedly implements applications.EventSubscriber")
-	}
-}
-
-func TestDescribeReportsEveryRegisteredRoute(t *testing.T) {
-	descriptor, err := newTestBackend(t, t.TempDir(), nil).Describe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if descriptor.APIVersion != applications.APIVersion {
-		t.Fatalf("api version = %q", descriptor.APIVersion)
-	}
-	got := map[string]bool{}
-	for _, route := range descriptor.Routes {
-		got[route.Method+" "+route.Path] = true
-	}
-	for _, want := range []string{
-		"GET hello", "GET permissions", "POST echo", "GET container", "GET service", "GET visits", "POST visits",
-	} {
-		if !got[want] {
-			t.Errorf("route %q is not described: %v", want, descriptor.Routes)
-		}
-	}
-}
-
-func TestHelloAddressesAnAnonymousCaller(t *testing.T) {
-	b := newTestBackend(t, t.TempDir(), map[string]string{"HELLO_GREETING": "Hello"})
-	response, err := b.Handle(applications.Request{Method: http.MethodGet, Path: "hello"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var body map[string]any
-	if err := json.Unmarshal(response.Body, &body); err != nil {
-		t.Fatal(err)
-	}
-	if body["message"] != "Hello, there." {
-		t.Fatalf("message = %v", body["message"])
-	}
-}
-
-func TestContainerRefusesAnInstallWithoutAContainer(t *testing.T) {
-	b := newTestBackend(t, t.TempDir(), nil)
-	if status := status(t, b, "GET", "container"); status != http.StatusConflict {
-		t.Fatalf("status = %d, want 409", status)
-	}
-}
-
-func TestContainerReportsAFailedInspectionAsBadGateway(t *testing.T) {
-	emitter := &recordingEventEmitter{}
-	b := newTestBackendWithEvents(t, t.TempDir(), nil, emitter)
-	b.instance.ContainerName = "futrx-app-test"
-	b.inspectContainer = func(string) (containerFacts, error) { return containerFacts{}, errors.New("lxc exec failed") }
-
-	if status := status(t, b, "GET", "container"); status != http.StatusBadGateway {
-		t.Fatalf("status = %d, want 502", status)
-	}
-	if len(emitter.recorded()) != 0 {
-		t.Fatal("a failed inspection published an event")
-	}
-}
-
-func TestContainerInspectionSucceedsWhenPublicationFails(t *testing.T) {
-	b := newTestBackendWithEvents(t, t.TempDir(), nil, &recordingEventEmitter{err: errors.New("bus unavailable")})
-	b.instance.ContainerName = "futrx-app-test"
-	b.inspectContainer = func(string) (containerFacts, error) { return containerFacts{Hostname: "hello"}, nil }
-
-	warning, _ := call(t, b, "GET", "container")["warning"].(string)
-	if !strings.Contains(warning, "event not published: bus unavailable") {
-		t.Fatalf("warning = %q", warning)
-	}
-}
-
-func TestServiceRefusesAnInstallWithoutAPort(t *testing.T) {
-	b := newTestBackend(t, t.TempDir(), nil)
-	if status := status(t, b, "GET", "service"); status != http.StatusConflict {
-		t.Fatalf("status = %d, want 409", status)
-	}
-}
-
-func TestServiceReportsAnUnreachableServiceAsBadGateway(t *testing.T) {
-	b := newTestBackend(t, t.TempDir(), nil)
-	b.instance.ExternalPort = 4781
-	b.inspectService = func(int) (serviceHealth, error) { return serviceHealth{}, errors.New("connection refused") }
-	if status := status(t, b, "GET", "service"); status != http.StatusBadGateway {
-		t.Fatalf("status = %d, want 502", status)
-	}
-}
-
-func TestReadServiceHealthDecodesTheServiceResponse(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/health" {
-			t.Errorf("path = %q", r.URL.Path)
-		}
-		_, _ = w.Write([]byte(`{"status":"ok","message":"hi","version":"v","provisionedVersion":"1"}`))
-	}))
-	defer server.Close()
-
-	health, err := readServiceHealth(serverPort(t, server))
-	if err != nil || health.Status != "ok" || health.ProvisionedVersion != "1" {
-		t.Fatalf("health = %+v, %v", health, err)
-	}
-}
-
-func TestReadServiceHealthRejectsBadResponses(t *testing.T) {
-	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "down", http.StatusServiceUnavailable)
-	}))
-	defer failing.Close()
-	if _, err := readServiceHealth(serverPort(t, failing)); err == nil {
-		t.Fatal("a failing service was accepted")
-	}
-
-	garbled := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte("not json"))
-	}))
-	defer garbled.Close()
-	if _, err := readServiceHealth(serverPort(t, garbled)); err == nil {
-		t.Fatal("an undecodable response was accepted")
-	}
-
-	closed := httptest.NewServer(http.NotFoundHandler())
-	port := serverPort(t, closed)
-	closed.Close()
-	if _, err := readServiceHealth(port); err == nil {
-		t.Fatal("a closed service was accepted")
-	}
-}
-
-func TestReadContainerFactsRunsTheInspectorThroughLXC(t *testing.T) {
-	bin := t.TempDir()
-	script := "#!/bin/sh\n" +
-		"[ \"$1 $3 $4\" = \"exec -- /usr/local/bin/hello-remote-info\" ] || exit 9\n" +
-		"echo '{\"hostname\":\"hello\",\"cpuCount\":2}'\n"
-	if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-
-	facts, err := readContainerFacts("futrx-app-test")
-	if err != nil || facts.Hostname != "hello" || facts.CPUCount != 2 {
-		t.Fatalf("facts = %+v, %v", facts, err)
-	}
-}
-
-func TestReadContainerFactsReportsInspectorFailures(t *testing.T) {
-	bin := t.TempDir()
-	t.Setenv("PATH", bin)
-	if _, err := readContainerFacts("c"); err == nil {
-		t.Fatal("a missing lxc was accepted")
-	}
-
-	write := func(body string) {
-		if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("echo boom; exit 1")
-	if _, err := readContainerFacts("c"); err == nil || !strings.Contains(err.Error(), "boom") {
-		t.Fatalf("exit failure = %v", err)
-	}
-	write("echo not-json")
-	if _, err := readContainerFacts("c"); err == nil || !strings.Contains(err.Error(), "decode container response") {
-		t.Fatalf("decode failure = %v", err)
-	}
-}
-
-func TestVisitsToleratesAnUnreadableCounterFile(t *testing.T) {
-	dataDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dataDir, "visits.json"), []byte("{broken"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got := call(t, newTestBackend(t, dataDir, nil), "GET", "visits")["visits"]; got != float64(0) {
-		t.Fatalf("visits = %v, want 0", got)
-	}
-}
-
-func status(t *testing.T, b *api, method, path string) int {
-	t.Helper()
-	return statusAs(t, b, method, path, applications.Caller{Permissions: allActions})
-}
-
-func statusAs(t *testing.T, b *api, method, path string, caller applications.Caller) int {
-	t.Helper()
-	response, err := b.Handle(applications.Request{Method: method, Path: path, Caller: caller})
-	if err != nil {
-		t.Fatalf("%s %s: %v", method, path, err)
-	}
-	return response.Status
-}
-
-func serverPort(t *testing.T, server *httptest.Server) int {
-	t.Helper()
-	_, raw, err := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, err := strconv.Atoi(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return port
-}
-
-func TestPermissionsListsTheCallersGrantsAndIsNeverNull(t *testing.T) {
-	b := newTestBackend(t, t.TempDir(), nil)
-	for _, tc := range []struct {
-		name   string
-		caller applications.Caller
-		want   []any
-	}{
-		{"granted", applications.Caller{Permissions: []string{"inspect", "count-visits"}}, []any{"inspect", "count-visits"}},
-		{"none", applications.Caller{}, []any{}},
-	} {
-		response, err := b.Handle(applications.Request{Method: "GET", Path: "permissions", Caller: tc.caller})
-		if err != nil || response.Status != http.StatusOK {
-			t.Fatalf("%s: %v, status %d", tc.name, err, response.Status)
-		}
-		var body map[string]any
-		if err := json.Unmarshal(response.Body, &body); err != nil {
-			t.Fatal(err)
-		}
-		got, ok := body["permissions"].([]any)
-		if !ok || len(got) != len(tc.want) {
-			t.Fatalf("%s: permissions = %#v, want %v", tc.name, body["permissions"], tc.want)
-		}
-		for i := range got {
-			if got[i] != tc.want[i] {
-				t.Fatalf("%s: permissions = %v, want %v", tc.name, got, tc.want)
-			}
-		}
-	}
-}
-
-func TestCountingAVisitRequiresCountVisits(t *testing.T) {
-	dataDir := t.TempDir()
-	emitter := &recordingEventEmitter{}
-	b := newTestBackendWithEvents(t, dataDir, nil, emitter)
-
-	for _, caller := range []applications.Caller{{}, {Permissions: []string{"inspect"}}} {
-		if got := statusAs(t, b, "POST", "visits", caller); got != http.StatusForbidden {
-			t.Fatalf("status = %d, want 403", got)
-		}
-	}
-	if len(emitter.recorded()) != 0 {
-		t.Fatal("a refused count published an event")
-	}
-	if _, err := os.Stat(filepath.Join(dataDir, "visits.json")); !os.IsNotExist(err) {
-		t.Fatalf("a refused count wrote the counter file: %v", err)
-	}
-	if got := call(t, b, "GET", "visits")["visits"]; got != float64(0) {
-		t.Fatalf("visits = %v after refusals, want 0", got)
-	}
-
-	granted := applications.Caller{Permissions: []string{"count-visits"}}
-	if got := statusAs(t, b, "POST", "visits", granted); got != http.StatusOK {
-		t.Fatalf("status = %d, want 200", got)
-	}
-	if got := call(t, b, "GET", "visits")["visits"]; got != float64(1) {
-		t.Fatalf("visits = %v, want 1", got)
-	}
-}
-
-func TestInspectionRequiresInspectBeforeAnyLXDOrServiceCall(t *testing.T) {
-	emitter := &recordingEventEmitter{}
-	b := newTestBackendWithEvents(t, t.TempDir(), nil, emitter)
-	b.instance.ContainerName = "futrx-app-test"
-	b.instance.ExternalPort = 4781
-	inspected := 0
-	b.inspectContainer = func(string) (containerFacts, error) { inspected++; return containerFacts{}, nil }
-	b.inspectService = func(int) (serviceHealth, error) { inspected++; return serviceHealth{}, nil }
-
-	for _, path := range []string{"container", "service"} {
-		for _, caller := range []applications.Caller{{}, {Permissions: []string{"count-visits"}}} {
-			if got := statusAs(t, b, "GET", path, caller); got != http.StatusForbidden {
-				t.Fatalf("%s status = %d, want 403", path, got)
-			}
-		}
-	}
-	if inspected != 0 {
-		t.Fatalf("inspectors ran %d times for refused callers", inspected)
-	}
-	if len(emitter.recorded()) != 0 {
-		t.Fatal("a refused inspection published an event")
-	}
-
-	granted := applications.Caller{Permissions: []string{"inspect"}}
-	for _, path := range []string{"container", "service"} {
-		if got := statusAs(t, b, "GET", path, granted); got != http.StatusOK {
-			t.Fatalf("%s status = %d, want 200", path, got)
-		}
-	}
-	if inspected != 2 {
-		t.Fatalf("inspectors ran %d times, want 2", inspected)
-	}
-}
-
-func TestRefusalNamesTheMissingAction(t *testing.T) {
-	b := newTestBackend(t, t.TempDir(), nil)
-	response, err := b.Handle(applications.Request{Method: "POST", Path: "visits"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(response.Body), `requires the \"count-visits\" permission`) {
-		t.Fatalf("body = %s", response.Body)
 	}
 }

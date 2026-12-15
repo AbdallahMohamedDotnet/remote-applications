@@ -1,7 +1,7 @@
 // The actions declared in application.json, in display order. Remote enforces
-// `use` before the panel loads; the backend enforces the other two with
+// `project-use` before the panel loads; the backend enforces the other two with
 // Caller.Can, and the controls mirror those checks.
-export const USE_ACTION = "use";
+export const USE_ACTION = "project-use";
 export const COUNT_ACTION = "count-visits";
 export const INSPECT_ACTION = "inspect";
 

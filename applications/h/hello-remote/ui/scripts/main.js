@@ -3,12 +3,10 @@
 // The default export runs once, after sign-in, with the extension API. It adds
 // controls across every extension slot plus the applications panel. Together
 // they expose the complete frontend API and call this application's own Go
-// backend. That round trip — browser to the backend/internal/hello package the
-// server compiled with its sibling backend/internal/events package — is the
-// center of the example.
+// backend. The host wires backend/internal/hello to the publishers in
+// backend/internal/events.
 
-import { WAVE_ICON } from "./hello/config.js";
-import { mountHelloPanel, openHelloPopup } from "./hello/controller.js";
+import { renderPanel, sayHello, WAVE_ICON } from "./greetings/controller.js";
 import { activateFrontendShowcase } from "./showcase/controller.js";
 
 export default function activate(remote) {
@@ -23,7 +21,7 @@ export default function activate(remote) {
     variant: "solid",
     order: -10,
     when: (context) => context.instance?.applicationId === remote.application.id,
-    onClick: (context) => openHelloPopup(remote, context),
+    onClick: (context) => sayHello(remote, context),
   });
 
   // Scope-level panel, below the applications list. It renders under both
@@ -31,7 +29,7 @@ export default function activate(remote) {
   // global one, and it is also what picks which install a call reaches.
   remote.ui.register(
     remote.slots.applicationsPanel,
-    (host, context) => mountHelloPanel(host, remote, context),
+    (host, context) => renderPanel(host, remote, context),
     { order: 10 }
   );
 }

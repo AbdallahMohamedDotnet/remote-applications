@@ -12,8 +12,8 @@ import {
 import { renderPermissionList } from "../../../../ui/scripts/permissions/view.js";
 
 test("every declared action is listed and only reported ones are granted", () => {
-  assert.deepEqual(ACTIONS.map((entry) => entry.action), ["use", "count-visits", "inspect"]);
-  const states = actionStates(["use", "inspect", "unknown"]);
+  assert.deepEqual(ACTIONS.map((entry) => entry.action), ["project-use", "count-visits", "inspect"]);
+  const states = actionStates(["project-use", "inspect", "unknown"]);
   assert.deepEqual(states.map((state) => state.granted), [true, false, true]);
   assert.equal(holds(states, "inspect"), true);
   assert.equal(holds(states, "count-visits"), false);
@@ -43,7 +43,7 @@ test("the list renders one granted or denied row per action", (t) => {
   const { host } = mountDOM(t);
   const list = document.createElement("ul");
   host.append(list);
-  renderPermissionList(list, actionStates(["use"]));
+  renderPermissionList(list, actionStates(["project-use"]));
   assert.equal(list.querySelectorAll("li").length, 3);
   assert.equal(list.querySelectorAll(".hello-remote__action--granted").length, 1);
   assert.equal(list.querySelectorAll(".hello-remote__action--denied").length, 2);

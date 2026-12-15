@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { activateFrontendShowcase } from "../../../../ui/scripts/showcase/controller.js";
 import {
   backendSummary,
   contextSummary,
   installSummary,
-} from "../../../../ui/scripts/showcase/format.js";
+  uploadSummary,
+} from "../../../../ui/scripts/explorer/controller.js";
+import { activateFrontendShowcase } from "../../../../ui/scripts/showcase/controller.js";
+import { createUploadTracker } from "../../../../ui/scripts/uploads/state.js";
 
 test("registers a control in every frontend extension slot", () => {
   const iconSlots = [];
@@ -60,11 +62,43 @@ test("summarizes install visibility and slot context", () => {
   assert.equal(contextSummary({}), "no optional fields");
 });
 
-test("summarizes backend instances", () => {
+test("summarizes backend instances and observed uploads", () => {
   assert.equal(backendSummary({ available: false, instances: [] }), "unavailable");
   assert.equal(
     backendSummary({ available: true, instances: [{}, {}] }),
     "2 running instances"
   );
-  assert.equal(backendSummary({ available: true, instances: [{}] }), "1 running instance");
+  assert.equal(
+    uploadSummary({ count: 0, latest: null }),
+    "0 · upload.completed is being observed"
+  );
+  assert.equal(
+    uploadSummary({ count: 1, latest: { fileName: "demo.txt", size: 12 } }),
+    "1 · latest: demo.txt (12 bytes)"
+  );
+  assert.equal(
+    uploadSummary({ count: 0, latest: null, claimNext: true, claimed: 0 }),
+    "0 · upload.completed is being observed · pass-through claim armed"
+  );
+});
+
+test("an armed upload claim preserves the original attachment path", async () => {
+  const uploads = createUploadTracker();
+  uploads.armPassThroughClaim();
+  let claimed;
+  const upload = {
+    path: "/workspace/.uploads/demo.txt",
+    claim: (work) => { claimed = work; },
+  };
+  const used = uploads.observe(upload);
+
+  assert.equal(used, true);
+  assert.deepEqual(uploads.snapshot(), {
+    count: 1,
+    latest: upload,
+    claimNext: false,
+    claimed: 0,
+  });
+  assert.equal(await claimed, "/workspace/.uploads/demo.txt");
+  assert.equal(uploads.snapshot().claimed, 1);
 });

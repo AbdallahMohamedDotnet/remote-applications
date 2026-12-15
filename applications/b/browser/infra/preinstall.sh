@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+set -euo pipefail
+
 # Runs before every install. Stops Chrome, which the install may upgrade; the
 # next connection starts it again. Browser before 0.7 ran a headless Chrome
 # with DevTools on port 9222, where the service now listens, from

@@ -1,20 +1,16 @@
-// hello-remote-service is the supervised HTTP service inside the container.
-//
-//	hello-remote-service serve --port <n>   answers the greeting and health routes
-//	hello-remote-service health --port <n>  probes that service, for the health check
 package main
 
 import (
 	"fmt"
 	"os"
 
-	"futrx.local/catalog/applications/hello-remote/backend/container/internal/cli"
+	"futrx.local/catalog/applications/hello-remote/backend/container/internal/greeting"
 )
 
 var version = "development"
 
 func main() {
-	if err := cli.Run(os.Args[1:], os.Getenv, os.Stdout, version); err != nil {
+	if err := greeting.Run(os.Args[1:], version, os.Getenv, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

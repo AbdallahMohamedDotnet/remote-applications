@@ -5,7 +5,7 @@ package hello
 import (
 	"sync"
 
-	appEvents "futrx.local/catalog/applications/hello-remote/backend/internal/events"
+	"futrx.local/catalog/applications/hello-remote/backend/internal/events"
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -13,8 +13,8 @@ type api struct {
 	router           *applications.Router
 	inspectContainer func(string) (containerFacts, error)
 	inspectService   func(int) (serviceHealth, error)
-	greetings        appEvents.GreetingEvents
-	inspections      appEvents.InspectionEvents
+	greetings        events.GreetingEvents
+	inspections      events.InspectionEvents
 
 	mu       sync.Mutex
 	instance applications.Instance
@@ -53,18 +53,18 @@ func (b *api) Handle(request applications.Request) (applications.Response, error
 	return b.router.Serve(request), nil
 }
 
-// New constructs the request API from event dependencies supplied by the
+// New constructs the request API from lifecycle dependencies supplied by the
 // backend composition root.
 func New(
-	greetings appEvents.GreetingEvents,
-	inspections appEvents.InspectionEvents,
+	greetings events.GreetingEvents,
+	inspections events.InspectionEvents,
 ) applications.Backend {
 	return handler(greetings, inspections)
 }
 
 func handler(
-	greetings appEvents.GreetingEvents,
-	inspections appEvents.InspectionEvents,
+	greetings events.GreetingEvents,
+	inspections events.InspectionEvents,
 ) *api {
 	h := &api{
 		router:           applications.NewRouter(),
